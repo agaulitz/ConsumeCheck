@@ -2,6 +2,8 @@
 
 A tiny consumable tracker for WoW Forever.
 
+![The ConsumeCheck tracker listing flasks, elixirs, food and main hand as missing](images/tracker.png)
+
 - Scans your bags for elixirs, flasks, buff food and weapon oils/stones
 - Shows which buffs are on, time left and what's missing
 - Choose when it shows: solo, party and/or raid
