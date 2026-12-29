@@ -3,9 +3,10 @@ local _, ns = ...
 local Tracker = {}
 ns.Tracker = Tracker
 
-local WIDTH = 190
 local ROW_HEIGHT = 16
+local ICON_SIZE = ROW_HEIGHT - 2
 local PADDING = 4
+local GAP = 4
 local BUTTON_SIZE = 16
 
 local GREEN = { 0.35, 0.9, 0.35 }
@@ -14,6 +15,8 @@ local GREY = { 0.7, 0.7, 0.7 }
 
 local frame
 local rows = {}
+-- Room for "missing", so the window does not change size when a buff turns on or off.
+local minStatusWidth = 0
 
 local function FormatTime(seconds)
 	if seconds >= 3600 then
@@ -64,21 +67,25 @@ end
 
 local function CreateRow(index)
 	local row = CreateFrame("Frame", nil, frame.body)
-	row:SetSize(WIDTH - PADDING * 2, ROW_HEIGHT)
-	row:SetPoint("TOPLEFT", PADDING, -PADDING - (index - 1) * ROW_HEIGHT)
+	local top = -PADDING - (index - 1) * ROW_HEIGHT
+	row:SetHeight(ROW_HEIGHT)
+	row:SetPoint("TOPLEFT", PADDING, top)
+	row:SetPoint("TOPRIGHT", -PADDING, top)
 
 	row.icon = row:CreateTexture(nil, "ARTWORK")
-	row.icon:SetSize(ROW_HEIGHT - 2, ROW_HEIGHT - 2)
+	row.icon:SetSize(ICON_SIZE, ICON_SIZE)
 	row.icon:SetPoint("LEFT")
 	row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
 	row.status = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	row.status:SetPoint("RIGHT")
 	row.status:SetJustifyH("RIGHT")
+	row.status:SetText("missing")
+	minStatusWidth = math.max(minStatusWidth, row.status:GetUnboundedStringWidth())
 
 	row.label = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	row.label:SetPoint("LEFT", row.icon, "RIGHT", 4, 0)
-	row.label:SetPoint("RIGHT", row.status, "LEFT", -4, 0)
+	row.label:SetPoint("LEFT", row.icon, "RIGHT", GAP, 0)
+	row.label:SetPoint("RIGHT", row.status, "LEFT", -GAP, 0)
 	row.label:SetJustifyH("LEFT")
 	row.label:SetWordWrap(false)
 
@@ -126,7 +133,6 @@ function Tracker:Create()
 
 	local body = CreateFrame("Frame", nil, frame)
 	body:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 0, -1)
-	body:SetWidth(WIDTH)
 	body.background = body:CreateTexture(nil, "BACKGROUND")
 	body.background:SetAllPoints()
 	body.background:SetColorTexture(0, 0, 0, 0.45)
@@ -174,6 +180,33 @@ local function UpdateRow(row, data)
 	row:Show()
 end
 
+-- Makes the window just wide enough for the longest name.
+local function UpdateWidth(shown)
+	local width
+	if shown == 0 then
+		width = frame.body.empty:GetUnboundedStringWidth()
+	else
+		local labelWidth, statusWidth = 0, minStatusWidth
+		for index = 1, shown do
+			labelWidth = math.max(labelWidth, rows[index].label:GetUnboundedStringWidth())
+			statusWidth = math.max(statusWidth, rows[index].status:GetUnboundedStringWidth())
+		end
+		-- One gap more than the row uses, so rounding never cuts off a name.
+		width = ICON_SIZE + labelWidth + statusWidth + GAP * 3
+	end
+	width = math.ceil(width) + PADDING * 2
+	frame.body:SetWidth(width)
+	return width
+end
+
+-- The frame itself is only as big as the button. This keeps the list on screen as well.
+local function SetClampWidth(width)
+	if frame.clampWidth ~= width then
+		frame.clampWidth = width
+		frame:SetClampRectInsets(0, width - BUTTON_SIZE, 0, 0)
+	end
+end
+
 function Tracker:Refresh()
 	if not ns.ShouldShow() then
 		frame:Hide()
@@ -195,6 +228,7 @@ function Tracker:Refresh()
 
 	if ns.db.collapsed then
 		frame.body:Hide()
+		SetClampWidth(BUTTON_SIZE)
 		return
 	end
 
@@ -212,5 +246,7 @@ function Tracker:Refresh()
 	frame.body.empty:SetShown(#data == 0)
 	frame.body:SetHeight(math.max(shown, 1) * ROW_HEIGHT + PADDING * 2)
 	-- With "only missing" on and nothing missing there is nothing to list.
-	frame.body:SetShown(shown > 0 or #data == 0)
+	local hasBody = shown > 0 or #data == 0
+	frame.body:SetShown(hasBody)
+	SetClampWidth(hasBody and UpdateWidth(shown) or BUTTON_SIZE)
 end
