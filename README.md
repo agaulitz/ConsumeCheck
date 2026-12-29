@@ -1,0 +1,30 @@
+# ConsumeCheck
+
+A tiny consumable tracker for WoW Forever.
+
+- Scans your bags for elixirs, flasks, buff food and weapon oils/stones
+- Shows which buffs are on, time left and what's missing
+- Choose when it shows: solo, party and/or raid
+- Add anything it misses by item ID
+- Collapses to a small "-": red = something missing, green = all good
+- Type `/cc` for settings
+
+## Install
+
+1. Download the `ConsumeCheck` zip (not "Source code") from the [latest release](https://github.com/agaulitz/ConsumeCheck/releases/latest).
+2. Extract it into `World of Warcraft\_forever_\Interface\AddOns`.
+3. Restart the game.
+
+You should end up with `AddOns\ConsumeCheck\ConsumeCheck.toc`. If you use GitHub's **Code > Download ZIP** button instead, rename the folder from `ConsumeCheck-main` to `ConsumeCheck`, or the game won't load it.
+
+## Commands
+
+- `/cc` opens the settings (not available in combat)
+- `/cc resetpos` moves the tracker back to its default position
+- `/cc resetfood` clears the food buffs it has learned
+
+## Heads up: this was 100% vibe coded
+
+- My idea, but an AI (Claude) wrote the code
+- Early version, so expect a few bugs and tell me if you find any
+- In combat the game can hide buff info, so it may show the last known state until the fight ends
