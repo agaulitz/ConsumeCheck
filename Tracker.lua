@@ -1,0 +1,216 @@
+local _, ns = ...
+
+local Tracker = {}
+ns.Tracker = Tracker
+
+local WIDTH = 190
+local ROW_HEIGHT = 16
+local PADDING = 4
+local BUTTON_SIZE = 16
+
+local GREEN = { 0.35, 0.9, 0.35 }
+local RED = { 1, 0.3, 0.3 }
+local GREY = { 0.7, 0.7, 0.7 }
+
+local frame
+local rows = {}
+
+local function FormatTime(seconds)
+	if seconds >= 3600 then
+		return ("%dh %dm"):format(math.floor(seconds / 3600), math.floor(seconds % 3600 / 60))
+	elseif seconds >= 60 then
+		return ("%dm"):format(math.floor(seconds / 60))
+	end
+	return ("%ds"):format(math.max(0, math.floor(seconds)))
+end
+
+-- The position is saved in UIParent units, so it stays put when the scale changes.
+local function ApplyPosition()
+	local position = ns.db.position
+	local scale = ns.db.scale
+	frame:SetScale(scale)
+	frame:ClearAllPoints()
+	if position then
+		frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", position.x / scale, position.y / scale)
+	else
+		frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+	end
+end
+
+local function StartDrag()
+	if not ns.db.locked then
+		frame:StartMoving()
+	end
+end
+
+local function StopDrag()
+	frame:StopMovingOrSizing()
+	local scale = frame:GetScale()
+	ns.db.position = {
+		x = frame:GetLeft() * scale,
+		y = frame:GetTop() * scale - UIParent:GetHeight(),
+	}
+	ApplyPosition()
+end
+
+local function ShowRowTooltip(row)
+	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+	GameTooltip:SetItemByID(row.itemID)
+	if row.stale then
+		GameTooltip:AddLine("Buffs are hidden from addons right now. This is the last known state.", 1, 0.82, 0, true)
+	end
+	GameTooltip:Show()
+end
+
+local function CreateRow(index)
+	local row = CreateFrame("Frame", nil, frame.body)
+	row:SetSize(WIDTH - PADDING * 2, ROW_HEIGHT)
+	row:SetPoint("TOPLEFT", PADDING, -PADDING - (index - 1) * ROW_HEIGHT)
+
+	row.icon = row:CreateTexture(nil, "ARTWORK")
+	row.icon:SetSize(ROW_HEIGHT - 2, ROW_HEIGHT - 2)
+	row.icon:SetPoint("LEFT")
+	row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+	row.status = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	row.status:SetPoint("RIGHT")
+	row.status:SetJustifyH("RIGHT")
+
+	row.label = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	row.label:SetPoint("LEFT", row.icon, "RIGHT", 4, 0)
+	row.label:SetPoint("RIGHT", row.status, "LEFT", -4, 0)
+	row.label:SetJustifyH("LEFT")
+	row.label:SetWordWrap(false)
+
+	-- Tooltips only: clicks go through to the tracker so it can be dragged by its rows.
+	row:SetScript("OnEnter", ShowRowTooltip)
+	row:SetScript("OnLeave", GameTooltip_Hide)
+	row:SetMouseMotionEnabled(true)
+	row:SetMouseClickEnabled(false)
+
+	rows[index] = row
+	return row
+end
+
+function Tracker:Create()
+	frame = CreateFrame("Frame", "ConsumeCheckTracker", UIParent)
+	frame:SetSize(BUTTON_SIZE, BUTTON_SIZE)
+	frame:SetMovable(true)
+	frame:SetClampedToScreen(true)
+	-- The addon saves the position itself.
+	frame:SetDontSavePosition(true)
+	frame:Hide()
+
+	local button = CreateFrame("Button", nil, frame)
+	button:SetSize(BUTTON_SIZE, BUTTON_SIZE)
+	button:SetPoint("TOPLEFT")
+	button.background = button:CreateTexture(nil, "BACKGROUND")
+	button.background:SetAllPoints()
+	button.background:SetColorTexture(0, 0, 0, 0.45)
+	button.text = button:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+	button.text:SetPoint("CENTER", 0, 1)
+	button.text:SetText("-")
+	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	button:RegisterForDrag("LeftButton")
+	button:SetScript("OnDragStart", StartDrag)
+	button:SetScript("OnDragStop", StopDrag)
+	button:SetScript("OnClick", function(_, mouseButton)
+		if mouseButton == "RightButton" then
+			ns.OpenSettings()
+		else
+			ns.db.collapsed = not ns.db.collapsed
+			Tracker:Refresh()
+		end
+	end)
+	frame.button = button
+
+	local body = CreateFrame("Frame", nil, frame)
+	body:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 0, -1)
+	body:SetWidth(WIDTH)
+	body.background = body:CreateTexture(nil, "BACKGROUND")
+	body.background:SetAllPoints()
+	body.background:SetColorTexture(0, 0, 0, 0.45)
+	body.empty = body:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	body.empty:SetPoint("CENTER")
+	body.empty:SetText("No consumables tracked")
+	body:RegisterForDrag("LeftButton")
+	body:SetScript("OnDragStart", StartDrag)
+	body:SetScript("OnDragStop", StopDrag)
+	frame.body = body
+
+	self:ApplySettings()
+	C_Timer.NewTicker(1, function()
+		if frame:IsShown() then
+			Tracker:Refresh()
+		end
+	end)
+end
+
+function Tracker:ApplySettings()
+	ApplyPosition()
+	frame.body:EnableMouse(not ns.db.locked)
+	self:Refresh()
+end
+
+function Tracker:ResetPosition()
+	ns.db.position = nil
+	ApplyPosition()
+end
+
+local function UpdateRow(row, data)
+	row.itemID = data.itemID
+	row.stale = data.stale
+	row.icon:SetTexture(data.icon)
+	row.label:SetText(("%s |cff999999%d|r"):format(data.label, data.count))
+
+	if not data.active then
+		row.status:SetText("missing")
+		row.status:SetTextColor(unpack(RED))
+	else
+		row.status:SetText(data.expires > 0 and FormatTime(data.expires - GetTime()) or "on")
+		row.status:SetTextColor(unpack(GREEN))
+	end
+	row:SetAlpha(data.stale and 0.6 or 1)
+	row:Show()
+end
+
+function Tracker:Refresh()
+	if not ns.ShouldShow() then
+		frame:Hide()
+		return
+	end
+	frame:Show()
+
+	local data = ns.Buffs:GetRows()
+	local missing = 0
+	for _, row in ipairs(data) do
+		if not row.active then
+			missing = missing + 1
+		end
+	end
+
+	-- The button alone tells whether anything is missing, also when collapsed.
+	local color = #data == 0 and GREY or missing > 0 and RED or GREEN
+	frame.button.text:SetTextColor(unpack(color))
+
+	if ns.db.collapsed then
+		frame.body:Hide()
+		return
+	end
+
+	local shown = 0
+	for _, row in ipairs(data) do
+		if not (ns.db.onlyMissing and row.active) then
+			shown = shown + 1
+			UpdateRow(rows[shown] or CreateRow(shown), row)
+		end
+	end
+	for index = shown + 1, #rows do
+		rows[index]:Hide()
+	end
+
+	frame.body.empty:SetShown(#data == 0)
+	frame.body:SetHeight(math.max(shown, 1) * ROW_HEIGHT + PADDING * 2)
+	-- With "only missing" on and nothing missing there is nothing to list.
+	frame.body:SetShown(shown > 0 or #data == 0)
+end

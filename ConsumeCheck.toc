@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: ConsumeCheck
+## Notes: Minimal tracker for elixirs, flasks, food and weapon oils.
+## Version: 1.0.0
+## Category: Combat
+## IconTexture: Interface\Icons\INV_Potion_32
+## SavedVariables: ConsumeCheckDB
+## SavedVariablesPerCharacter: ConsumeCheckCharDB
+
+Data.lua
+Core.lua
+Items.lua
+Buffs.lua
+Tracker.lua
+Settings.lua
