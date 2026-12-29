@@ -13,7 +13,7 @@ A tiny consumable tracker for WoW Forever.
 
 1. Download the `ConsumeCheck` zip (not "Source code") from the [latest release](https://github.com/agaulitz/ConsumeCheck/releases/latest).
 2. Extract it into `World of Warcraft\_forever_\Interface\AddOns`.
-3. Restart the game.
+3. If you're already in game, type `/reload` (this works for most addons). If ConsumeCheck doesn't show up, restart the game.
 
 You should end up with `AddOns\ConsumeCheck\ConsumeCheck.toc`. If you use GitHub's **Code > Download ZIP** button instead, rename the folder from `ConsumeCheck-main` to `ConsumeCheck`, or the game won't load it.
 
