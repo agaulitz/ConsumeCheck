@@ -11,6 +11,11 @@ ns.defaults = {
 	collapsed = false,
 }
 
+-- Saved per character, like the item list.
+ns.charDefaults = {
+	autoScan = true,
+}
+
 function ns.Print(message)
 	print("|cff66ccffConsumeCheck:|r " .. message)
 end
@@ -22,6 +27,11 @@ local function InitSavedVariables()
 	for key, value in pairs(ns.defaults) do
 		if ConsumeCheckDB[key] == nil then
 			ConsumeCheckDB[key] = value
+		end
+	end
+	for key, value in pairs(ns.charDefaults) do
+		if ConsumeCheckCharDB[key] == nil then
+			ConsumeCheckCharDB[key] = value
 		end
 	end
 	ConsumeCheckDB.foodAuras = ConsumeCheckDB.foodAuras or {}

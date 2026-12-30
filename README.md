@@ -8,6 +8,7 @@ A tiny consumable tracker for WoW Forever.
 - Shows which buffs are on, time left and what's missing
 - Choose when it shows: solo, party and/or raid
 - Add anything it misses by item ID
+- Carrying a lot of consumables? Turn off auto scan for that character and track only what you pick
 - Collapses to a small "-": red = something missing, green = all good
 - Type `/cc` for settings
 

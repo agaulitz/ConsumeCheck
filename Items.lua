@@ -180,8 +180,10 @@ function Items:IsInBags(itemID)
 	return inBags[itemID] or false
 end
 
+-- With auto scan off this still looks through the bags, but adds nothing to the list.
 function Items:Scan()
 	local items = ns.charDB.items
+	local autoScan = ns.charDB.autoScan
 	wipe(inBags)
 
 	for bag = 0, LAST_BAG do
@@ -190,7 +192,7 @@ function Items:Scan()
 			if info and info.itemID and not inBags[info.itemID] then
 				local itemID = info.itemID
 				inBags[itemID] = true
-				if not items[itemID] then
+				if autoScan and not items[itemID] then
 					local kind = Classify(itemID, info.itemName)
 					if kind then
 						items[itemID] = { kind = kind, name = info.itemName }

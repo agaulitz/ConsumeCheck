@@ -84,14 +84,16 @@ function ns.RefreshItemList()
 		end
 		row.info:SetText(("%s   x%d   ID %d"):format(info, C_Item.GetItemCount(item.id), item.id))
 
-		-- Something found in the bags would come straight back, so it can only be unticked.
-		row.remove:SetShown(entry.manual or not Items:IsInBags(item.id))
+		-- With auto scan on, something in the bags would come straight back, so it can only be unticked.
+		row.remove:SetShown(entry.manual or not ns.charDB.autoScan or not Items:IsInBags(item.id))
 		row:Show()
 	end
 	for index = #list + 1, #listRows do
 		listRows[index]:Hide()
 	end
 
+	panel.empty:SetText(ns.charDB.autoScan and "No consumables found in your bags yet."
+		or "Nothing here yet. Auto scan is off, so add consumables by item ID.")
 	panel.empty:SetShown(#list == 0)
 	panel.content:SetHeight(math.max(1, #list * ROW_HEIGHT))
 end
@@ -187,7 +189,6 @@ local function CreateItemPanel()
 
 	panel.empty = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
 	panel.empty:SetPoint("TOPLEFT", scroll, "TOPLEFT", 0, -4)
-	panel.empty:SetText("No consumables found in your bags yet.")
 
 	panel:SetScript("OnShow", function()
 		message:SetText("")
@@ -203,13 +204,18 @@ function ns.CreateSettings()
 		ns.Tracker:ApplySettings()
 	end
 
-	local function AddCheckbox(key, name, tooltip)
+	local function AddCheckbox(key, name, tooltip, db, defaults, callback)
 		local setting = Settings.RegisterAddOnSetting(mainCategory, "CONSUMECHECK_" .. key:upper(), key,
-			ns.db, Settings.VarType.Boolean, name, ns.defaults[key])
-		setting:SetValueChangedCallback(OnChanged)
+			db or ns.db, Settings.VarType.Boolean, name, (defaults or ns.defaults)[key])
+		setting:SetValueChangedCallback(callback or OnChanged)
 		Settings.CreateCheckbox(mainCategory, setting, tooltip)
 	end
 
+	AddCheckbox("autoScan", "Auto scan bags",
+		"Add consumables from your bags to the list automatically. Turn this off if you carry many you don't want to track, for example as an alchemist. What is already on the list stays, and you can add more by item ID. Saved per character.",
+		ns.charDB, ns.charDefaults, function()
+			ns.QueueUpdate(true, true)
+		end)
 	AddCheckbox("showSolo", "Show when solo", "Show the tracker when you are not in a group.")
 	AddCheckbox("showParty", "Show in a party", "Show the tracker when you are in a party.")
 	AddCheckbox("showRaid", "Show in a raid", "Show the tracker when you are in a raid group.")
