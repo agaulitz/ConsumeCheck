@@ -1,8 +1,8 @@
-# ConsumeCheck
+# TinyConsumeChecker
 
 A tiny consumable tracker for WoW Forever.
 
-![The ConsumeCheck tracker listing flasks, elixirs, food and main hand as missing](images/tracker-full-names.png)
+![The TinyConsumeChecker tracker listing flasks, elixirs, food and main hand as missing](images/tracker-full-names.png)
 
 - Scans your bags for elixirs, flasks, buff food and weapon oils/stones
 - Shows which buffs are on, time left and what's missing
@@ -16,11 +16,13 @@ A tiny consumable tracker for WoW Forever.
 
 ## Install
 
-1. Download the `ConsumeCheck` zip (not "Source code") from the [latest release](https://github.com/agaulitz/ConsumeCheck/releases/latest).
+1. Download the `TinyConsumeChecker` zip (not "Source code") from the [latest release](https://github.com/agaulitz/TinyConsumeChecker/releases/latest).
 2. Extract it into `World of Warcraft\_forever_\Interface\AddOns`.
-3. If you're already in game, type `/reload` (this works for most addons). If ConsumeCheck doesn't show up, restart the game.
+3. If you're already in game, type `/reload` (this works for most addons). If TinyConsumeChecker doesn't show up, restart the game.
 
-You should end up with `AddOns\ConsumeCheck\ConsumeCheck.toc`. If you use GitHub's **Code > Download ZIP** button instead, rename the folder from `ConsumeCheck-main` to `ConsumeCheck`, or the game won't load it.
+You should end up with `AddOns\TinyConsumeChecker\TinyConsumeChecker.toc`. If you use GitHub's **Code > Download ZIP** button instead, rename the folder from `TinyConsumeChecker-main` to `TinyConsumeChecker`, or the game won't load it.
+
+**Coming from ConsumeCheck?** That was this addon's old name. Delete the `ConsumeCheck` folder from `AddOns`, or you'll have two trackers. Your settings and list start fresh. To keep them, close the game and rename every `ConsumeCheck.lua` in the `SavedVariables` folders under `_forever_\WTF\Account` to `TinyConsumeChecker.lua` before you start it again.
 
 ## Commands
 

@@ -198,7 +198,7 @@ local function CreateItemPanel()
 end
 
 function ns.CreateSettings()
-	mainCategory = Settings.RegisterVerticalLayoutCategory("ConsumeCheck")
+	mainCategory = Settings.RegisterVerticalLayoutCategory("TinyConsumeChecker")
 
 	local function OnChanged()
 		ns.Tracker:ApplySettings()

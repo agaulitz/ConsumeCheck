@@ -19,9 +19,11 @@ ns.charDefaults = {
 }
 
 function ns.Print(message)
-	print("|cff66ccffConsumeCheck:|r " .. message)
+	print("|cff66ccffTinyConsumeChecker:|r " .. message)
 end
 
+-- The addon used to be called ConsumeCheck. The saved variables keep that name, so settings
+-- can be carried over by renaming the saved file.
 local function InitSavedVariables()
 	ConsumeCheckDB = ConsumeCheckDB or {}
 	ConsumeCheckCharDB = ConsumeCheckCharDB or {}
