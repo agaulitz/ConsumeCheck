@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: TinyConsumeCheck
 ## Notes: Minimal tracker for elixirs, flasks, food and weapon oils.
-## Version: 1.2.0
+## Version: 1.2.1
 ## Category: Buffs & Debuffs
 ## IconTexture: Interface\AddOns\TinyConsumeCheck\images\icon.tga
 ## SavedVariables: TinyConsumeCheckDB
