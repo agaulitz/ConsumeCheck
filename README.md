@@ -29,5 +29,4 @@ You should end up with `AddOns\ConsumeCheck\ConsumeCheck.toc`. If you use GitHub
 ## Notes
 
 - Created by AI (Claude)
-- Early version, so expect a few bugs and tell me if you find any
 - In combat the game can hide buff info, so it may show the last known state until the fight ends
