@@ -72,6 +72,8 @@ end
 local function Classify(itemID, itemName)
 	if Data.weapons[itemID] then
 		return "weapon"
+	elseif Data.sideFoods[itemID] then
+		return "food"
 	end
 
 	local _, _, _, _, _, classID, subClassID = C_Item.GetItemInfoInstant(itemID)
@@ -121,7 +123,7 @@ local function ClassifyManual(itemID, itemName)
 end
 
 local function IsBuffFood(itemID)
-	if Data.buffFoods[itemID] then
+	if Data.buffFoods[itemID] or Data.sideFoods[itemID] then
 		return true
 	end
 	local tooltip = C_TooltipInfo.GetItemByID(itemID)
@@ -212,7 +214,7 @@ function Items:Scan()
 			items[itemID] = nil
 		elseif entry.spellID then
 			self.useSpells[entry.spellID] = true
-			if entry.kind == "food" then
+			if entry.kind == "food" and not Data.sideFoods[itemID] then
 				self.foodSpells[entry.spellID] = true
 			end
 		end
@@ -242,8 +244,8 @@ function Items:AddManual(itemID, buffID, kind)
 	entry.buff = buffID or entry.buff
 	items[itemID] = entry
 
-	-- All food shares one row, so its buff goes into the shared list of food buffs.
-	if entry.kind == "food" and buffID then
+	-- Normal food shares one row, so its buff goes into the shared list of food buffs.
+	if entry.kind == "food" and buffID and not Data.sideFoods[itemID] then
 		ns.db.foodAuras[buffID] = true
 	end
 

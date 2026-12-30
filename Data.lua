@@ -66,7 +66,7 @@ Data.weapons = Set(
 Data.buffFoods = Set(
 	724, 1017, 1082, 2680, 2683, 2684, 2687, 2888, 3220, 3662, 3663, 3664, 3665, 3666,
 	3726, 3727, 3728, 3729, 4457, 5472, 5474, 5477, 5479, 5480, 6038, 6888, 12209, 12210,
-	12212, 12213, 12214, 12215, 12216, 12217, 12218, 12224, 13810, 13851, 13927, 13928,
+	12212, 12213, 12214, 12215, 12216, 12218, 12224, 13810, 13851, 13927, 13928,
 	13929, 13931, 13934, 17222, 18045, 18254, 20074, 20452, 21023, 21072, 21217
 )
 
@@ -79,9 +79,42 @@ Data.foodAuras = Set(
 	18193, -- Increased Spirit
 	18194, -- Mana Regeneration
 	22730, -- Increased Intellect
-	25661, -- Increased Stamina (Chimaerok Chops)
-	15852  -- Dragonbreath Chili
+	25661  -- Increased Stamina (Chimaerok Chops)
 )
+
+-- Food and drink whose buff stacks with the normal food buff, so it gets a row of its own.
+-- Items in one group replace each other's buff and share a row.
+-- Source: docs/consumables.md, R-0026 and the item data of github.com/wowsims/forever.
+Data.sideFoods = {} -- [itemID] = { label, buffs = { [itemID] = spellID } }
+Data.sideBuffs = {} -- [spellID] = true
+
+local function AddSideFoods(label, buffs)
+	local group = { label = label, buffs = buffs }
+	for itemID, spellID in pairs(buffs) do
+		Data.sideFoods[itemID] = group
+		Data.sideBuffs[spellID] = true
+	end
+end
+
+AddSideFoods(nil, { [12217] = 15852 }) -- Dragonbreath Chili
+AddSideFoods("Alcohol", {
+	[17048] = 20875, -- Rumsey Rum
+	[18269] = 22789, -- Gordok Green Grog
+	[18284] = 22790, -- Kreeg's Stout Beatdown
+	[20709] = 25037, -- Rumsey Rum Light
+	[21114] = 25722, -- Rumsey Rum Dark
+	[21151] = 25804, -- Rumsey Rum Black Label
+})
+-- Holiday food. The first two both give hit chance.
+AddSideFoods(nil, {
+	[22237] = 27723, -- Dark Desire
+	[23327] = 29332, -- Fire-toasted Bun
+})
+AddSideFoods(nil, { [22236] = 27720 }) -- Buttermilk Delight
+AddSideFoods(nil, { [22238] = 27721 }) -- Very Berry Cream
+AddSideFoods(nil, { [22239] = 27722 }) -- Sweet Surprise
+AddSideFoods(nil, { [23211] = 29334 }) -- Toasted Smorc
+AddSideFoods(nil, { [23326] = 29333 }) -- Midsummer Sausage
 
 -- Used to look up the localized names of "Well Fed" and "Food".
 Data.WELL_FED_SPELLS = { 19705, 19706, 24799 }

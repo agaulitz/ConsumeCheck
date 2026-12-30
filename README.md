@@ -6,9 +6,11 @@ A tiny consumable tracker for WoW Forever.
 
 - Scans your bags for elixirs, flasks, buff food and weapon oils/stones
 - Shows which buffs are on, time left and what's missing
+- Food and drink that stack with your normal food buff, like Dragonbreath Chili and alcohol, get their own row
 - Choose when it shows: solo, party and/or raid
 - Add anything it misses by item ID
 - Carrying a lot of consumables? Turn off auto scan for that character and track only what you pick
+- Optional: click a row to use the item, out of combat only. A click is blocked while more than half of the buff is left (adjustable), and Shift-click overrides that
 - Collapses to a small "-": red = something missing, green = all good
 - Type `/cc` for settings
 

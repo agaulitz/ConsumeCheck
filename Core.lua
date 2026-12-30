@@ -9,6 +9,8 @@ ns.defaults = {
 	locked = false,
 	scale = 1,
 	collapsed = false,
+	clickToUse = false,
+	refreshLimit = 0.5,
 }
 
 -- Saved per character, like the item list.
@@ -35,6 +37,7 @@ local function InitSavedVariables()
 		end
 	end
 	ConsumeCheckDB.foodAuras = ConsumeCheckDB.foodAuras or {}
+	ConsumeCheckDB.enchantDurations = ConsumeCheckDB.enchantDurations or {}
 	ConsumeCheckCharDB.items = ConsumeCheckCharDB.items or {}
 
 	ns.db = ConsumeCheckDB

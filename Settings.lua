@@ -224,14 +224,22 @@ function ns.CreateSettings()
 	AddCheckbox("onlyMissing", "Only list missing buffs", "Hide consumables whose buff is active.")
 	AddCheckbox("locked", "Lock position", "Stop the tracker from being dragged.")
 
-	local scaleSetting = Settings.RegisterAddOnSetting(mainCategory, "CONSUMECHECK_SCALE", "scale",
-		ns.db, Settings.VarType.Number, "Tracker scale", ns.defaults.scale)
-	scaleSetting:SetValueChangedCallback(OnChanged)
-	local options = Settings.CreateSliderOptions(0.6, 2, 0.05)
-	options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
-		return ("%d%%"):format(math.floor(value * 100 + 0.5))
-	end)
-	Settings.CreateSlider(mainCategory, scaleSetting, options, "Size of the tracker.")
+	local function AddPercentSlider(key, name, tooltip, low, high)
+		local setting = Settings.RegisterAddOnSetting(mainCategory, "CONSUMECHECK_" .. key:upper(), key,
+			ns.db, Settings.VarType.Number, name, ns.defaults[key])
+		setting:SetValueChangedCallback(OnChanged)
+		local options = Settings.CreateSliderOptions(low, high, 0.05)
+		options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
+			return ("%d%%"):format(math.floor(value * 100 + 0.5))
+		end)
+		Settings.CreateSlider(mainCategory, setting, options, tooltip)
+	end
+
+	AddPercentSlider("scale", "Tracker scale", "Size of the tracker.", 0.6, 2)
+	AddCheckbox("clickToUse", "Click to use",
+		"Click a row in the tracker to use that item from your bags. Works out of combat only. Clicks that would waste a buff are blocked, see the refresh limit below.")
+	AddPercentSlider("refreshLimit", "Refresh limit",
+		"A click does nothing while more of the buff than this is left. Shift-click uses the item anyway.", 0, 1)
 
 	CreateItemPanel()
 	Settings.RegisterCanvasLayoutSubcategory(mainCategory, panel, "Consumables")

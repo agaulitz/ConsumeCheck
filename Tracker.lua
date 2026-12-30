@@ -26,6 +26,7 @@ local function FormatTime(seconds)
 	end
 	return ("%ds"):format(math.max(0, math.floor(seconds)))
 end
+ns.FormatTime = FormatTime
 
 -- The position is saved in UIParent units, so it stays put when the scale changes.
 local function ApplyPosition()
@@ -41,6 +42,7 @@ local function ApplyPosition()
 end
 
 local function StartDrag()
+	ns.Use:OnDragStart()
 	if not ns.db.locked then
 		frame:StartMoving()
 	end
@@ -62,11 +64,15 @@ local function ShowRowTooltip(row)
 	if row.stale then
 		GameTooltip:AddLine("Buffs are hidden from addons right now. This is the last known state.", 1, 0.82, 0, true)
 	end
+	if ns.Use:IsOn() then
+		GameTooltip:AddLine(("Click to use. Blocked while more than %d%% of the buff is left, Shift-click to use it anyway."):format(
+			math.floor(ns.db.refreshLimit * 100 + 0.5)), 0.35, 0.9, 0.35, true)
+	end
 	GameTooltip:Show()
 end
 
 local function CreateRow(index)
-	local row = CreateFrame("Frame", nil, frame.body)
+	local row = CreateFrame("Button", nil, frame.body, "InsecureActionButtonTemplate")
 	local top = -PADDING - (index - 1) * ROW_HEIGHT
 	row:SetHeight(ROW_HEIGHT)
 	row:SetPoint("TOPLEFT", PADDING, top)
@@ -89,11 +95,17 @@ local function CreateRow(index)
 	row.label:SetJustifyH("LEFT")
 	row.label:SetWordWrap(false)
 
-	-- Tooltips only: clicks go through to the tracker so it can be dragged by its rows.
+	row.highlight = row:CreateTexture(nil, "HIGHLIGHT")
+	row.highlight:SetAllPoints()
+	row.highlight:SetColorTexture(1, 1, 1, 0.12)
+
 	row:SetScript("OnEnter", ShowRowTooltip)
 	row:SetScript("OnLeave", GameTooltip_Hide)
+	row:RegisterForDrag("LeftButton")
+	row:SetScript("OnDragStart", StartDrag)
+	row:SetScript("OnDragStop", StopDrag)
+	ns.Use:SetupRow(row)
 	row:SetMouseMotionEnabled(true)
-	row:SetMouseClickEnabled(false)
 
 	rows[index] = row
 	return row
@@ -165,6 +177,7 @@ end
 
 local function UpdateRow(row, data)
 	row.itemID = data.itemID
+	row.slot = data.slot
 	row.stale = data.stale
 	row.icon:SetTexture(data.icon)
 	row.label:SetText(("%s |cff999999%d|r"):format(data.label, data.count))
@@ -177,6 +190,11 @@ local function UpdateRow(row, data)
 		row.status:SetTextColor(unpack(GREEN))
 	end
 	row:SetAlpha(data.stale and 0.6 or 1)
+
+	-- Without click to use, clicks go through to the tracker so it can be dragged by its rows.
+	local clickable = ns.Use:IsOn()
+	row:SetMouseClickEnabled(clickable)
+	row.highlight:SetShown(clickable)
 	row:Show()
 end
 
