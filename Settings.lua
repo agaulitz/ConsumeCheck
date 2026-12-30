@@ -198,14 +198,14 @@ local function CreateItemPanel()
 end
 
 function ns.CreateSettings()
-	mainCategory = Settings.RegisterVerticalLayoutCategory("TinyConsumeChecker")
+	mainCategory = Settings.RegisterVerticalLayoutCategory("TinyConsumeCheck")
 
 	local function OnChanged()
 		ns.Tracker:ApplySettings()
 	end
 
 	local function AddCheckbox(key, name, tooltip, db, defaults, callback)
-		local setting = Settings.RegisterAddOnSetting(mainCategory, "TINYCONSUMECHECKER_" .. key:upper(), key,
+		local setting = Settings.RegisterAddOnSetting(mainCategory, "TINYCONSUMECHECK_" .. key:upper(), key,
 			db or ns.db, Settings.VarType.Boolean, name, (defaults or ns.defaults)[key])
 		setting:SetValueChangedCallback(callback or OnChanged)
 		Settings.CreateCheckbox(mainCategory, setting, tooltip)
@@ -225,7 +225,7 @@ function ns.CreateSettings()
 	AddCheckbox("locked", "Lock position", "Stop the tracker from being dragged.")
 
 	local function AddPercentSlider(key, name, tooltip, low, high)
-		local setting = Settings.RegisterAddOnSetting(mainCategory, "TINYCONSUMECHECKER_" .. key:upper(), key,
+		local setting = Settings.RegisterAddOnSetting(mainCategory, "TINYCONSUMECHECK_" .. key:upper(), key,
 			ns.db, Settings.VarType.Number, name, ns.defaults[key])
 		setting:SetValueChangedCallback(OnChanged)
 		local options = Settings.CreateSliderOptions(low, high, 0.05)

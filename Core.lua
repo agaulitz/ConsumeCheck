@@ -19,29 +19,29 @@ ns.charDefaults = {
 }
 
 function ns.Print(message)
-	print("|cff66ccffTinyConsumeChecker:|r " .. message)
+	print("|cff66ccffTinyConsumeCheck:|r " .. message)
 end
 
 local function InitSavedVariables()
-	TinyConsumeCheckerDB = TinyConsumeCheckerDB or {}
-	TinyConsumeCheckerCharDB = TinyConsumeCheckerCharDB or {}
+	TinyConsumeCheckDB = TinyConsumeCheckDB or {}
+	TinyConsumeCheckCharDB = TinyConsumeCheckCharDB or {}
 
 	for key, value in pairs(ns.defaults) do
-		if TinyConsumeCheckerDB[key] == nil then
-			TinyConsumeCheckerDB[key] = value
+		if TinyConsumeCheckDB[key] == nil then
+			TinyConsumeCheckDB[key] = value
 		end
 	end
 	for key, value in pairs(ns.charDefaults) do
-		if TinyConsumeCheckerCharDB[key] == nil then
-			TinyConsumeCheckerCharDB[key] = value
+		if TinyConsumeCheckCharDB[key] == nil then
+			TinyConsumeCheckCharDB[key] = value
 		end
 	end
-	TinyConsumeCheckerDB.foodAuras = TinyConsumeCheckerDB.foodAuras or {}
-	TinyConsumeCheckerDB.enchantDurations = TinyConsumeCheckerDB.enchantDurations or {}
-	TinyConsumeCheckerCharDB.items = TinyConsumeCheckerCharDB.items or {}
+	TinyConsumeCheckDB.foodAuras = TinyConsumeCheckDB.foodAuras or {}
+	TinyConsumeCheckDB.enchantDurations = TinyConsumeCheckDB.enchantDurations or {}
+	TinyConsumeCheckCharDB.items = TinyConsumeCheckCharDB.items or {}
 
-	ns.db = TinyConsumeCheckerDB
-	ns.charDB = TinyConsumeCheckerCharDB
+	ns.db = TinyConsumeCheckDB
+	ns.charDB = TinyConsumeCheckCharDB
 end
 
 -- Should the tracker be on screen in the current group and zone?
@@ -149,9 +149,9 @@ frame:SetScript("OnEvent", function(_, event, ...)
 end)
 frame:RegisterEvent("PLAYER_LOGIN")
 
-SLASH_TINYCONSUMECHECKER1 = "/cc"
-SLASH_TINYCONSUMECHECKER2 = "/tinyconsumechecker"
-SlashCmdList.TINYCONSUMECHECKER = function(input)
+SLASH_TINYCONSUMECHECK1 = "/cc"
+SLASH_TINYCONSUMECHECK2 = "/tinyconsumecheck"
+SlashCmdList.TINYCONSUMECHECK = function(input)
 	local command = strtrim(input or ""):lower()
 	if command == "resetpos" then
 		ns.Tracker:ResetPosition()

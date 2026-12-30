@@ -112,7 +112,7 @@ local function CreateRow(index)
 end
 
 function Tracker:Create()
-	frame = CreateFrame("Frame", "TinyConsumeCheckerTracker", UIParent)
+	frame = CreateFrame("Frame", "TinyConsumeCheckTracker", UIParent)
 	frame:SetSize(BUTTON_SIZE, BUTTON_SIZE)
 	frame:SetMovable(true)
 	frame:SetClampedToScreen(true)
