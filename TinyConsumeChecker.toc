@@ -4,8 +4,8 @@
 ## Version: 1.2.0
 ## Category: Combat
 ## IconTexture: Interface\AddOns\TinyConsumeChecker\images\icon.tga
-## SavedVariables: ConsumeCheckDB
-## SavedVariablesPerCharacter: ConsumeCheckCharDB
+## SavedVariables: TinyConsumeCheckerDB
+## SavedVariablesPerCharacter: TinyConsumeCheckerCharDB
 
 Data.lua
 Core.lua

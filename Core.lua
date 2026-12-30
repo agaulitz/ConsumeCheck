@@ -22,28 +22,26 @@ function ns.Print(message)
 	print("|cff66ccffTinyConsumeChecker:|r " .. message)
 end
 
--- The addon used to be called ConsumeCheck. The saved variables keep that name, so settings
--- can be carried over by renaming the saved file.
 local function InitSavedVariables()
-	ConsumeCheckDB = ConsumeCheckDB or {}
-	ConsumeCheckCharDB = ConsumeCheckCharDB or {}
+	TinyConsumeCheckerDB = TinyConsumeCheckerDB or {}
+	TinyConsumeCheckerCharDB = TinyConsumeCheckerCharDB or {}
 
 	for key, value in pairs(ns.defaults) do
-		if ConsumeCheckDB[key] == nil then
-			ConsumeCheckDB[key] = value
+		if TinyConsumeCheckerDB[key] == nil then
+			TinyConsumeCheckerDB[key] = value
 		end
 	end
 	for key, value in pairs(ns.charDefaults) do
-		if ConsumeCheckCharDB[key] == nil then
-			ConsumeCheckCharDB[key] = value
+		if TinyConsumeCheckerCharDB[key] == nil then
+			TinyConsumeCheckerCharDB[key] = value
 		end
 	end
-	ConsumeCheckDB.foodAuras = ConsumeCheckDB.foodAuras or {}
-	ConsumeCheckDB.enchantDurations = ConsumeCheckDB.enchantDurations or {}
-	ConsumeCheckCharDB.items = ConsumeCheckCharDB.items or {}
+	TinyConsumeCheckerDB.foodAuras = TinyConsumeCheckerDB.foodAuras or {}
+	TinyConsumeCheckerDB.enchantDurations = TinyConsumeCheckerDB.enchantDurations or {}
+	TinyConsumeCheckerCharDB.items = TinyConsumeCheckerCharDB.items or {}
 
-	ns.db = ConsumeCheckDB
-	ns.charDB = ConsumeCheckCharDB
+	ns.db = TinyConsumeCheckerDB
+	ns.charDB = TinyConsumeCheckerCharDB
 end
 
 -- Should the tracker be on screen in the current group and zone?
@@ -151,9 +149,9 @@ frame:SetScript("OnEvent", function(_, event, ...)
 end)
 frame:RegisterEvent("PLAYER_LOGIN")
 
-SLASH_CONSUMECHECK1 = "/cc"
-SLASH_CONSUMECHECK2 = "/consumecheck"
-SlashCmdList.CONSUMECHECK = function(input)
+SLASH_TINYCONSUMECHECKER1 = "/cc"
+SLASH_TINYCONSUMECHECKER2 = "/tinyconsumechecker"
+SlashCmdList.TINYCONSUMECHECKER = function(input)
 	local command = strtrim(input or ""):lower()
 	if command == "resetpos" then
 		ns.Tracker:ResetPosition()

@@ -22,7 +22,7 @@ A tiny consumable tracker for WoW Forever.
 
 You should end up with `AddOns\TinyConsumeChecker\TinyConsumeChecker.toc`. If you use GitHub's **Code > Download ZIP** button instead, rename the folder from `TinyConsumeChecker-main` to `TinyConsumeChecker`, or the game won't load it.
 
-**Coming from ConsumeCheck?** That was this addon's old name. Delete the `ConsumeCheck` folder from `AddOns`, or you'll have two trackers. Your settings and list start fresh. To keep them, close the game and rename every `ConsumeCheck.lua` in the `SavedVariables` folders under `_forever_\WTF\Account` to `TinyConsumeChecker.lua` before you start it again.
+**Coming from ConsumeCheck 1.2.0 or older?** That was this addon's old name. Delete the `ConsumeCheck` folder from `AddOns`, or you'll have two trackers. Your settings and list start fresh. (There is also an unrelated addon called ConsumeCheck. This one no longer shares anything with it.)
 
 ## Commands
 
