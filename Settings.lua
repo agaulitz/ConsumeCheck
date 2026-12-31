@@ -4,7 +4,13 @@ local Items = ns.Items
 local ROW_HEIGHT = 24
 local KEEP_WIDTH = 36
 local KIND_WIDTH = 80
-local INFO_WIDTH = 110
+local COUNT_WIDTH = 50
+local REMOVE_WIDTH = 20
+-- Where the columns are, measured from the right side of the list.
+local KEEP_RIGHT = 4 + REMOVE_WIDTH + 10
+local COUNT_RIGHT = KEEP_RIGHT + KEEP_WIDTH + 14
+local KIND_RIGHT = COUNT_RIGHT + COUNT_WIDTH + 12
+local NAME_LEFT = 52
 local SCROLL_SPEED = 200 -- while dragging past the edge of the list, per second
 
 local mainCategory
@@ -13,8 +19,39 @@ local listRows = {}
 local shownItems = {} -- what the rows show, from Items:GetSorted
 local draggedID -- the item being dragged to another place
 
--- Options for the type button. The first one lets the addon decide.
-local KIND_CHOICES = { "auto", "elixir", "flask", "food", "weapon", "other", "supply" }
+-- Each section has a heading, so its rows are this many lines further down than their number.
+local lineOffset = {}
+
+local KIND_CHOICES = { "elixir", "flask", "food", "weapon", "other", "supply" }
+
+local function GetSection(entry)
+	return entry.kind == "supply" and "Supplies" or "Buffs"
+end
+
+-- Puts a row or heading on a line of the list, the first line being 1.
+local function PlaceOnLine(row, line)
+	if row.line ~= line then
+		row.line = line
+		row:ClearAllPoints()
+		local top = -(line - 1) * ROW_HEIGHT
+		row:SetPoint("TOPRIGHT", 0, top)
+		row:SetPoint("TOPLEFT", 0, top)
+	end
+end
+
+local function CreateHeading(parent, text)
+	local heading = CreateFrame("Frame", nil, parent)
+	heading:SetHeight(ROW_HEIGHT)
+	heading.text = heading:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	heading.text:SetPoint("BOTTOMLEFT", 4, 5)
+	heading.text:SetText(text)
+	heading.line = heading:CreateTexture(nil, "ARTWORK")
+	heading.line:SetHeight(1)
+	heading.line:SetPoint("BOTTOMLEFT", 0, 1)
+	heading.line:SetPoint("BOTTOMRIGHT", 0, 1)
+	heading.line:SetColorTexture(1, 1, 1, 0.2)
+	return heading
+end
 
 function ns.OpenSettings()
 	if InCombatLockdown() then
@@ -36,9 +73,9 @@ local function GetDropPlace()
 	if not own then
 		return
 	end
-	local isSupply = shownItems[own].entry.kind == "supply"
+	local section = GetSection(shownItems[own].entry)
 	for index, item in ipairs(shownItems) do
-		if (item.entry.kind == "supply") == isSupply then
+		if GetSection(item.entry) == section then
 			first = first or index
 			last = index
 		end
@@ -46,7 +83,7 @@ local function GetDropPlace()
 
 	local _, cursorY = GetCursorPosition()
 	local distance = panel.content:GetTop() - cursorY / panel.content:GetEffectiveScale()
-	local place = math.floor(distance / ROW_HEIGHT + 0.5)
+	local place = math.floor(distance / ROW_HEIGHT + 0.5) - lineOffset[section]
 	return math.max(first - 1, math.min(last, place)), own
 end
 
@@ -61,12 +98,13 @@ local function UpdateDrag(_, elapsed)
 		scroll:SetVerticalScroll(math.max(0, math.min(scroll:GetVerticalScrollRange(), target)))
 	end
 
-	local place = GetDropPlace()
+	local place, own = GetDropPlace()
 	panel.marker:SetShown(place ~= nil)
 	if place then
+		local line = place + lineOffset[GetSection(shownItems[own].entry)]
 		panel.marker:ClearAllPoints()
-		panel.marker:SetPoint("TOPLEFT", 0, 1 - place * ROW_HEIGHT)
-		panel.marker:SetPoint("RIGHT")
+		panel.marker:SetPoint("TOPRIGHT", 0, 1 - line * ROW_HEIGHT)
+		panel.marker:SetPoint("TOPLEFT", 0, 1 - line * ROW_HEIGHT)
 	end
 end
 
@@ -92,7 +130,7 @@ local function DropRow()
 	-- Just above or just below itself is where it is already.
 	if place and place ~= own and place ~= own - 1 then
 		local before = shownItems[place + 1]
-		local sameSection = before and (before.entry.kind == "supply") == (shownItems[own].entry.kind == "supply")
+		local sameSection = before and GetSection(before.entry) == GetSection(shownItems[own].entry)
 		Items:Move(draggedID, sameSection and before.id or nil)
 	end
 	StopRowDrag()
@@ -102,14 +140,12 @@ local function OpenKindMenu(button, itemID)
 	MenuUtil.CreateContextMenu(button, function(_, menu)
 		menu:CreateTitle("Type")
 		for _, kind in ipairs(KIND_CHOICES) do
-			if kind ~= "auto" then
-				menu:CreateRadio(Items.KIND_LABELS[kind], function()
-					local entry = ns.charDB.items[itemID]
-					return entry ~= nil and entry.kind == kind
-				end, function()
-					Items:SetKind(itemID, kind)
-				end)
-			end
+			menu:CreateRadio(Items.KIND_LABELS[kind], function()
+				local entry = ns.charDB.items[itemID]
+				return entry ~= nil and entry.kind == kind
+			end, function()
+				Items:SetKind(itemID, kind)
+			end)
 		end
 	end)
 end
@@ -117,8 +153,6 @@ end
 local function CreateListRow(index)
 	local row = CreateFrame("Frame", nil, panel.content)
 	row:SetHeight(ROW_HEIGHT)
-	row:SetPoint("TOPLEFT", 0, -(index - 1) * ROW_HEIGHT)
-	row:SetPoint("RIGHT")
 
 	row.check = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
 	row.check:SetSize(24, 24)
@@ -131,17 +165,28 @@ local function CreateListRow(index)
 	row.icon:SetSize(18, 18)
 	row.icon:SetPoint("LEFT", row.check, "RIGHT", 4, 0)
 
-	row.remove = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-	row.remove:SetSize(70, 20)
+	row.remove = CreateFrame("Button", nil, row)
+	row.remove:SetSize(REMOVE_WIDTH, 20)
 	row.remove:SetPoint("RIGHT", -4, 0)
-	row.remove:SetText("Remove")
+	row.remove.text = row.remove:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+	row.remove.text:SetPoint("CENTER", 0, 1)
+	row.remove.text:SetText("x")
+	row.remove.highlight = row.remove:CreateTexture(nil, "HIGHLIGHT")
+	row.remove.highlight:SetAllPoints()
+	row.remove.highlight:SetColorTexture(1, 1, 1, 0.12)
 	row.remove:SetScript("OnClick", function()
 		Items:Remove(row.itemID)
 	end)
+	row.remove:SetScript("OnEnter", function(button)
+		GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Remove from the list")
+		GameTooltip:Show()
+	end)
+	row.remove:SetScript("OnLeave", GameTooltip_Hide)
 
 	row.keep = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
 	row.keep:SetSize(KEEP_WIDTH, 20)
-	row.keep:SetPoint("RIGHT", row.remove, "LEFT", -10, 0)
+	row.keep:SetPoint("RIGHT", -KEEP_RIGHT, 0)
 	row.keep:SetAutoFocus(false)
 	row.keep:SetNumeric(true)
 	row.keep:SetMaxLetters(4)
@@ -162,14 +207,14 @@ local function CreateListRow(index)
 	end)
 	row.keep:SetScript("OnLeave", GameTooltip_Hide)
 
-	row.info = row:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-	row.info:SetPoint("RIGHT", row.keep, "LEFT", -14, 0)
-	row.info:SetWidth(INFO_WIDTH)
-	row.info:SetJustifyH("RIGHT")
+	row.count = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	row.count:SetPoint("RIGHT", -COUNT_RIGHT, 0)
+	row.count:SetWidth(COUNT_WIDTH)
+	row.count:SetJustifyH("RIGHT")
 
 	row.kind = CreateFrame("Button", nil, row)
 	row.kind:SetSize(KIND_WIDTH, 20)
-	row.kind:SetPoint("RIGHT", row.info, "LEFT", -4, 0)
+	row.kind:SetPoint("RIGHT", -KIND_RIGHT, 0)
 	row.kind.text = row.kind:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
 	row.kind.text:SetPoint("LEFT", 4, 0)
 	row.kind.highlight = row.kind:CreateTexture(nil, "HIGHLIGHT")
@@ -187,7 +232,7 @@ local function CreateListRow(index)
 	row.kind:SetScript("OnLeave", GameTooltip_Hide)
 
 	row.label = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	row.label:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+	row.label:SetPoint("LEFT", NAME_LEFT, 0)
 	row.label:SetPoint("RIGHT", row.kind, "LEFT", -6, 0)
 	row.label:SetJustifyH("LEFT")
 	row.label:SetWordWrap(false)
@@ -197,6 +242,7 @@ local function CreateListRow(index)
 		if not draggedID then
 			GameTooltip:SetOwner(row, "ANCHOR_CURSOR")
 			GameTooltip:SetItemByID(row.itemID)
+			GameTooltip:AddLine(("Item ID %d"):format(row.itemID), 0.6, 0.6, 0.6)
 			GameTooltip:AddLine("Drag to change the order.", 0.35, 0.9, 0.35, true)
 			GameTooltip:Show()
 		end
@@ -217,9 +263,20 @@ function ns.RefreshItemList()
 
 	local list = Items:GetSorted()
 	shownItems = list
+	wipe(lineOffset)
+	local line = 0
 	for index, item in ipairs(list) do
 		local entry = item.entry
+		local section = GetSection(entry)
+		line = line + 1
+		if not lineOffset[section] then
+			PlaceOnLine(panel.headings[section], line)
+			line = line + 1
+			lineOffset[section] = line - index
+		end
+
 		local row = listRows[index] or CreateListRow(index)
+		PlaceOnLine(row, line)
 		row.itemID = item.id
 		row:SetAlpha(item.id == draggedID and 0.4 or 1)
 		row.check:SetChecked(Items:IsEnabled(entry))
@@ -238,7 +295,7 @@ function ns.RefreshItemList()
 			kindText = "Food, no buff"
 		end
 		row.kind.text:SetText(kindText)
-		row.info:SetText(("x%d   ID %d"):format(C_Item.GetItemCount(item.id), item.id))
+		row.count:SetText(("%d"):format(C_Item.GetItemCount(item.id)))
 
 		-- With auto scan on, something in the bags would come straight back, so it can only be unticked.
 		row.remove:SetShown(entry.manual or not ns.charDB.autoScan or not Items:IsInBags(item.id))
@@ -247,11 +304,14 @@ function ns.RefreshItemList()
 	for index = #list + 1, #listRows do
 		listRows[index]:Hide()
 	end
+	for section, heading in pairs(panel.headings) do
+		heading:SetShown(lineOffset[section] ~= nil)
+	end
 
 	panel.empty:SetText(ns.charDB.autoScan and "No consumables found in your bags yet."
 		or "Nothing here yet. Auto scan is off, so drop items on the tracker or add them by item ID.")
 	panel.empty:SetShown(#list == 0)
-	panel.content:SetHeight(math.max(1, #list * ROW_HEIGHT))
+	panel.content:SetHeight(math.max(1, line * ROW_HEIGHT))
 end
 
 local function CreateNumberBox(parent, label, width)
@@ -280,40 +340,34 @@ local function CreateItemPanel()
 	help:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
 	help:SetPoint("RIGHT", -20, 0)
 	help:SetJustifyH("LEFT")
-	help:SetText("Tick what you want to track. Something missing? Drop it on the tracker from your bags, or add it here by item ID. Items without a buff, such as bombs and potions, are supplies. Wrong type? Click it in the list to change it. Drag an item up or down to change its place in the tracker. The buff ID is only needed when the buff doesn't match the item. Under Keep, fill in how many you want in stock for the shopping list.")
+	help:SetText("Tick what to track. Drop items on the tracker to add them. Drag a row to change the order.")
+
+	-- Adding by ID, at the bottom.
+	local addHeading = CreateHeading(panel, "Add by item ID")
+	addHeading:SetPoint("BOTTOMLEFT", 10, 58)
+	addHeading:SetPoint("BOTTOMRIGHT", -30, 58)
+	local message = addHeading:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	message:SetPoint("LEFT", addHeading.text, "RIGHT", 14, 0)
 
 	local itemBox, itemText = CreateNumberBox(panel, "Item ID", 90)
-	itemText:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -14)
+	itemText:SetPoint("TOPLEFT", addHeading, "BOTTOMLEFT", 4, -6)
 	local buffBox, buffText = CreateNumberBox(panel, "Buff ID (optional)", 110)
 	buffText:SetPoint("TOPLEFT", itemText, "TOPLEFT", 115, 0)
-
-	local kindIndex = 1
-	local kindButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-	kindButton:SetSize(120, 22)
-	kindButton:SetPoint("LEFT", buffBox, "RIGHT", 12, 0)
-	local function UpdateKindButton()
-		kindButton:SetText("Type: " .. (Items.KIND_LABELS[KIND_CHOICES[kindIndex]] or "Auto"))
-	end
-	kindButton:SetScript("OnClick", function()
-		kindIndex = kindIndex % #KIND_CHOICES + 1
-		UpdateKindButton()
+	buffBox:SetScript("OnEnter", function(box)
+		GameTooltip:SetOwner(box, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Buff ID")
+		GameTooltip:AddLine("Only needed when the item gives a buff that isn't recognized by itself.", 1, 1, 1, true)
+		GameTooltip:Show()
 	end)
-	UpdateKindButton()
+	buffBox:SetScript("OnLeave", GameTooltip_Hide)
 
 	local addButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
 	addButton:SetSize(70, 22)
-	addButton:SetPoint("LEFT", kindButton, "RIGHT", 8, 0)
+	addButton:SetPoint("LEFT", buffBox, "RIGHT", 12, 0)
 	addButton:SetText("Add")
 
-	local message = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	message:SetPoint("TOPLEFT", itemBox, "BOTTOMLEFT", -6, -6)
-
 	local function Add()
-		local kind = KIND_CHOICES[kindIndex]
-		if kind == "auto" then
-			kind = nil
-		end
-		local added, result = Items:AddManual(itemBox:GetNumber(), buffBox:GetNumber(), kind)
+		local added, result = Items:AddManual(itemBox:GetNumber(), buffBox:GetNumber())
 		if added then
 			message:SetText(("Added as %s. Wrong type? Click it in the list to change it."):format(Items.KIND_LABELS[result]))
 			message:SetTextColor(0.35, 0.9, 0.35)
@@ -321,8 +375,6 @@ local function CreateItemPanel()
 			buffBox:SetText("")
 			itemBox:ClearFocus()
 			buffBox:ClearFocus()
-			kindIndex = 1
-			UpdateKindButton()
 		else
 			message:SetText(result)
 			message:SetTextColor(1, 0.3, 0.3)
@@ -333,16 +385,27 @@ local function CreateItemPanel()
 	buffBox:SetScript("OnEnterPressed", Add)
 
 	local scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
-	scroll:SetPoint("TOPLEFT", message, "BOTTOMLEFT", 0, -22)
-	scroll:SetPoint("BOTTOMRIGHT", -30, 10)
-	local keepText = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-	keepText:SetPoint("BOTTOM", scroll, "TOPRIGHT", -84 - KEEP_WIDTH / 2, 4)
-	keepText:SetText("Keep")
+	scroll:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -28)
+	scroll:SetPoint("BOTTOMRIGHT", -30, 90)
+
+	local function CreateColumnTitle(text, point, corner, x)
+		local column = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+		column:SetPoint(point, scroll, corner, x, 4)
+		column:SetText(text)
+	end
+	CreateColumnTitle("Item", "BOTTOMLEFT", "TOPLEFT", NAME_LEFT)
+	CreateColumnTitle("Type", "BOTTOMLEFT", "TOPRIGHT", 4 - KIND_RIGHT - KIND_WIDTH)
+	CreateColumnTitle("In bags", "BOTTOMRIGHT", "TOPRIGHT", -COUNT_RIGHT)
+	CreateColumnTitle("Keep", "BOTTOM", "TOPRIGHT", -KEEP_RIGHT - KEEP_WIDTH / 2)
 
 	panel.content = CreateFrame("Frame", nil, scroll)
 	panel.content:SetSize(1, 1)
 	scroll:SetScrollChild(panel.content)
 	panel.scroll = scroll
+	panel.headings = {
+		Buffs = CreateHeading(panel.content, "Buffs"),
+		Supplies = CreateHeading(panel.content, "Supplies"),
+	}
 
 	-- The line that shows where a dragged item will go.
 	panel.marker = CreateFrame("Frame", nil, panel.content)
@@ -368,53 +431,78 @@ local function CreateItemPanel()
 end
 
 function ns.CreateSettings()
-	mainCategory = Settings.RegisterVerticalLayoutCategory("TinyConsumeCheck")
+	local category, layout = Settings.RegisterVerticalLayoutCategory("TinyConsumeCheck")
+	mainCategory = category
 
 	local function OnChanged()
 		ns.Tracker:ApplySettings()
 	end
 
-	local function AddCheckbox(key, name, tooltip, db, defaults, callback)
-		local setting = Settings.RegisterAddOnSetting(mainCategory, "TINYCONSUMECHECK_" .. key:upper(), key,
-			db or ns.db, Settings.VarType.Boolean, name, (defaults or ns.defaults)[key])
-		setting:SetValueChangedCallback(callback or OnChanged)
-		Settings.CreateCheckbox(mainCategory, setting, tooltip)
+	local function AddHeading(text)
+		layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(text))
 	end
 
-	AddCheckbox("autoScan", "Auto scan bags",
-		"Add consumables from your bags to the list automatically. Turn this off if you carry many you don't want to track, for example as an alchemist. What is already on the list stays, and you can add more by dropping them on the tracker or by item ID. Saved per character.",
-		ns.charDB, ns.charDefaults, function()
-			ns.QueueUpdate(true, true)
-		end)
-	AddCheckbox("showSolo", "Show when solo", "Show the tracker when you are not in a group.")
-	AddCheckbox("showParty", "Show in a party", "Show the tracker when you are in a party.")
-	AddCheckbox("showRaid", "Show in a raid", "Show the tracker when you are in a raid group.")
-	AddCheckbox("onlyInstance", "Only inside instances",
-		"Hide the tracker outside dungeons, raids and battlegrounds. The options above still apply.")
-	AddCheckbox("onlyMissing", "Only list missing buffs", "Hide consumables whose buff is active, and supplies you have enough of.")
-	AddCheckbox("locked", "Lock position", "Stop the tracker from being dragged.")
+	-- A row without a control, to group options under.
+	local function AddLabel(text, tooltip)
+		local label = Settings.CreateElementInitializer("TinyConsumeCheckSettingsLabelTemplate", { name = text, tooltip = tooltip })
+		layout:AddInitializer(label)
+		return label
+	end
+
+	-- Both return what the game draws the row with, and the setting itself.
+	local function AddCheckbox(key, name, tooltip, db, defaults, callback)
+		local setting = Settings.RegisterAddOnSetting(category, "TINYCONSUMECHECK_" .. key:upper(), key,
+			db or ns.db, Settings.VarType.Boolean, name, (defaults or ns.defaults)[key])
+		setting:SetValueChangedCallback(callback or OnChanged)
+		return Settings.CreateCheckbox(category, setting, tooltip), setting
+	end
 
 	local function AddPercentSlider(key, name, tooltip, low, high)
-		local setting = Settings.RegisterAddOnSetting(mainCategory, "TINYCONSUMECHECK_" .. key:upper(), key,
+		local setting = Settings.RegisterAddOnSetting(category, "TINYCONSUMECHECK_" .. key:upper(), key,
 			ns.db, Settings.VarType.Number, name, ns.defaults[key])
 		setting:SetValueChangedCallback(OnChanged)
 		local options = Settings.CreateSliderOptions(low, high, 0.05)
 		options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
 			return ("%d%%"):format(math.floor(value * 100 + 0.5))
 		end)
-		Settings.CreateSlider(mainCategory, setting, options, tooltip)
+		return Settings.CreateSlider(category, setting, options, tooltip), setting
 	end
 
-	AddPercentSlider("scale", "Tracker scale", "Size of the tracker.", 0.6, 2)
-	AddCheckbox("clickToUse", "Click to use",
-		"Click a row in the tracker to use that item from your bags. Works out of combat only. Clicks that would waste a buff are blocked, see the refresh limit below.")
-	AddPercentSlider("refreshLimit", "Refresh limit",
-		"A click does nothing while more of the buff than this is left. Shift-click uses the item anyway.", 0, 1)
-
+	AddHeading("General")
+	AddCheckbox("autoScan", "Auto scan bags",
+		"Add consumables from your bags to the list automatically. Turn this off if you carry many you don't want to track, for example as an alchemist. What is already on the list stays, and you can add more by dropping them on the tracker or by item ID. Saved per character.",
+		ns.charDB, ns.charDefaults, function()
+			ns.QueueUpdate(true, true)
+		end)
 	AddCheckbox("shoppingList", "Shopping list at the auction house",
 		"Show a list of what to buy when you open the auction house and something needs restocking. One button searches the next item, a second click buys it. Fill in how many to keep of each item under Consumables.")
 
+	AddHeading("Visibility")
+	local showWhen = AddLabel("Show when", "When the tracker is on your screen.")
+	local solo = AddCheckbox("showSolo", "Solo", "Show the tracker when you are not in a group.")
+	local party = AddCheckbox("showParty", "Party", "Show the tracker when you are in a party.")
+	local raid = AddCheckbox("showRaid", "Raid", "Show the tracker when you are in a raid group.")
+	local instance = AddCheckbox("onlyInstance", "Only in instances",
+		"Hide the tracker outside dungeons, raids and battlegrounds. The options above still apply.")
+	solo:SetParentInitializer(showWhen)
+	party:SetParentInitializer(showWhen)
+	raid:SetParentInitializer(showWhen)
+	instance:SetParentInitializer(showWhen)
+
+	AddHeading("Tracker")
+	AddCheckbox("onlyMissing", "Only show missing buffs", "Hide consumables whose buff is active, and supplies you have enough of.")
+	AddCheckbox("locked", "Lock position", "Stop the tracker from being dragged.")
+	AddPercentSlider("scale", "Tracker scale", "Size of the tracker.", 0.6, 2)
+	local clickToUse, clickSetting = AddCheckbox("clickToUse", "Click to use",
+		"Click a row in the tracker to use that item from your bags. Works out of combat only. Clicks that would waste a buff are blocked, see the refresh limit below.")
+	local refreshLimit = AddPercentSlider("refreshLimit", "Refresh limit",
+		"A click does nothing while more of the buff than this is left. Shift-click uses the item anyway.", 0, 1)
+	-- Greyed out while there is nothing to click.
+	refreshLimit:SetParentInitializer(clickToUse, function()
+		return clickSetting:GetValue()
+	end)
+
 	CreateItemPanel()
-	Settings.RegisterCanvasLayoutSubcategory(mainCategory, panel, "Consumables")
-	Settings.RegisterAddOnCategory(mainCategory)
+	Settings.RegisterCanvasLayoutSubcategory(category, panel, "Consumables")
+	Settings.RegisterAddOnCategory(category)
 end
