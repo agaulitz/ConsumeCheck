@@ -11,6 +11,7 @@ local BUTTON_SIZE = 16
 
 local GREEN = { 0.35, 0.9, 0.35 }
 local RED = { 1, 0.3, 0.3 }
+local YELLOW = { 1, 0.82, 0 }
 local GREY = { 0.7, 0.7, 0.7 }
 local WHITE = { 1, 1, 1 }
 
@@ -273,7 +274,7 @@ local function UpdateRow(row, data)
 
 	if data.supply then
 		row.status:SetText(data.keep and ("%d/%d"):format(data.count, data.keep) or ("%d"):format(data.count))
-		row.status:SetTextColor(unpack(data.low and RED or data.keep and GREEN or WHITE))
+		row.status:SetTextColor(unpack(data.count == 0 and RED or data.low and YELLOW or data.keep and GREEN or WHITE))
 	elseif not data.active then
 		row.status:SetText("missing")
 		row.status:SetTextColor(unpack(RED))
@@ -330,13 +331,22 @@ local function IsFine(row)
 	return row.active
 end
 
+-- Is there nothing of it at all: no buff, or none of the supply in the bags?
+local function IsMissing(row)
+	if row.supply then
+		return row.count == 0
+	end
+	return not row.active
+end
+
 -- Lists one section below what is there already. Returns the new number of rows and lines.
 local function ShowSection(name, foldKey, data, withTitle, shown, line)
 	local title = titles[name] or CreateTitle(name, foldKey)
-	local listed, allFine = {}, true
+	local listed, allFine, anyMissing = {}, true, false
 	for _, row in ipairs(data) do
 		local fine = IsFine(row)
 		allFine = allFine and fine
+		anyMissing = anyMissing or IsMissing(row)
 		if not (ns.db.onlyMissing and fine) then
 			listed[#listed + 1] = row
 		end
@@ -350,7 +360,7 @@ local function ShowSection(name, foldKey, data, withTitle, shown, line)
 		PlaceOnLine(title, line)
 		title.text:SetText(folded and name .. " +" or name)
 		-- What is folded away can still need attention.
-		title.text:SetTextColor(unpack(folded and not allFine and RED or GREY))
+		title.text:SetTextColor(unpack(folded and (anyMissing and RED or not allFine and YELLOW) or GREY))
 	end
 
 	if not folded then
