@@ -1,8 +1,0 @@
-package-as: TinyConsumeCheck
-
-manual-changelog:
-  filename: curseforge/changelog.md
-  markup-type: markdown
-
-ignore:
-  - curseforge
