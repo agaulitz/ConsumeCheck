@@ -17,9 +17,9 @@ The shopping list and click to use are off by default.
 
 ## How to use
 
-- **Add an item:** drop it from your bags on the tracker, or add it by item ID in the settings
+- **Auto scan (buffs only):** whenever your bags change, new elixirs, flasks, buff food and weapon oils/stones are added to your list. They stay on it when you run out. Too many? Turn auto scan off in the settings and add only what you want
+- **Add supplies and anything else yourself:** drop the item from your bags on the tracker, or add it by item ID in the settings
 - **Change your list:** in the settings under **Consumables**, tick what to track, drag to change the order, click a type to change it, and fill in how many to keep for the shopping list
-- **Too many items?** Turn off auto scan and add only what you want
 
 ## Commands
 
