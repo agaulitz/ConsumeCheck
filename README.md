@@ -15,7 +15,7 @@ A tiny consumable tracker for WoW Forever.
 
 The shopping list and click to use are off by default.
 
-## How to use
+## How to use it
 
 - **Auto scan (buffs only):** whenever your bags change, new elixirs, flasks, buff food and weapon oils/stones are added to your list. They stay on it when you run out. Too many? Turn auto scan off in the settings and add only what you want
 - **Add supplies and anything else yourself:** drop the item from your bags on the tracker, or add it by item ID in the settings
@@ -28,7 +28,7 @@ The shopping list and click to use are off by default.
 - `/tcc resetpos` moves the tracker back to the middle of the screen
 - `/tcc resetfood` clears the food buffs it has learned
 
-## Good to know
+## Notes
 
 - Food that stacks with your normal food buff, like Dragonbreath Chili, gets its own row
 - Other food shares one row, and so do oils and stones. The highest one on your list that you have is used first
