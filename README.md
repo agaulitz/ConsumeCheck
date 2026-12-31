@@ -32,7 +32,7 @@ The shopping list and click to use are off by default.
 
 - Food that stacks with your normal food buff, like Dragonbreath Chili, gets its own row
 - Other food shares one row, and so do oils and stones. The highest one on your list that you have is used first
-- Your bank and mail count as stock, and you never pay more than the price shown
+- Your bank and mail count as stock
 - In combat the game can hide buffs from addons, so you may see the last known state until the fight ends
 - Created by AI (Claude)
 
