@@ -8,11 +8,30 @@ A tiny consumable tracker for WoW Forever.
 - Shows which buffs are on, time left and what's missing
 - Food and drink that stack with your normal food buff, like Dragonbreath Chili and alcohol, get their own row
 - Choose when it shows: solo, party and/or raid
-- Add anything it misses by item ID
+- Add anything it misses by dropping it on the tracker, or by item ID
 - Carrying a lot of consumables? Turn off auto scan for that character and track only what you pick
 - Optional: click a row to use the item, out of combat only. A click is blocked while more than half of the buff is left (adjustable), and Shift-click overrides that
+- Counts supplies without a buff, such as bombs and potions, in a section of their own
 - Collapses to a small "-": red = something missing, green = all good
-- Type `/cc` for settings
+- Type `/tcc` for settings
+
+## Supplies
+
+Bombs, potions, bandages and anything else without a buff can be tracked as supplies. Drop them on the tracker from your bags, or add them by item ID in the settings. The tracker then shows how many you have in your bags, red when that's less than the amount you want to keep.
+
+When you track both, the tracker lists **Buffs** and **Supplies** under their own titles. Click a title to fold that section. Supplies never turn the "-" red. Untick a supply to hide it from the tracker and still have it on the shopping list.
+
+The type of an item is picked automatically. If it's wrong, click the type in the settings, under **Consumables**, to change it.
+
+## Order
+
+Drag an item up or down in the settings, under **Consumables**, to change its place in the tracker and on the shopping list. Buffs and supplies each have their own order. All normal food shares one row, and so do weapon oils and stones, so the one highest on the list decides where that row goes. It's also the one that gets used first when you have it in your bags.
+
+## Shopping list
+
+Fill in how many you want to keep of each item in the settings, under **Consumables**, and turn on **Shopping list at the auction house**. It's off by default.
+
+When you open the auction house and something needs restocking, you see how many to buy of each item. Items leave the list once you have enough. The button searches the next item and shows the price, and a second click buys it. You can also click an item in the list to search it. You never pay more than the price on the button. Items in your bank and mailbox count as stock.
 
 ## Install
 
@@ -26,9 +45,10 @@ You should end up with `AddOns\TinyConsumeCheck\TinyConsumeCheck.toc`. If you us
 
 ## Commands
 
-- `/cc` opens the settings (not available in combat)
-- `/cc resetpos` moves the tracker back to its default position
-- `/cc resetfood` clears the food buffs it has learned
+- `/tcc` opens the settings (not available in combat)
+- `/tcc resetpos` moves the tracker back to its default position
+- `/tcc resetfood` clears the food buffs it has learned
+- `/tcc restock` opens the shopping list at the auction house, also when it's turned off in the settings
 
 ## Notes
 

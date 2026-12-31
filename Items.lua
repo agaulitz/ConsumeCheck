@@ -5,13 +5,16 @@ local Items = {}
 ns.Items = Items
 
 -- Each entry in ns.charDB.items is keyed by item ID:
---   kind      "flask", "elixir", "food", "weapon" or "other"
+--   kind      "flask", "elixir", "food", "weapon", "other" (any other buff) or "supply"
+--             (no buff, only counted)
 --   name      last known item name
---   manual    true when the player added it by ID
+--   manual    true when the player added it by ID or by dropping it on the tracker
 --   buff      buff spell ID entered by the player
 --   spellID, spellName   the spell the item casts
 --   buffFood  true when the food gives a buff
 --   enabled   true/false once the player ticks or unticks it, otherwise nil
+--   keep      how many to keep in stock, nil when not set
+--   order     place among the buffs or among the supplies, nil until the player drags one of them
 
 Items.KIND_LABELS = {
 	flask = "Flask",
@@ -19,8 +22,9 @@ Items.KIND_LABELS = {
 	food = "Food",
 	weapon = "Weapon",
 	other = "Buff",
+	supply = "Supply",
 }
-Items.KIND_ORDER = { flask = 1, elixir = 2, food = 3, weapon = 4, other = 5 }
+Items.KIND_ORDER = { flask = 1, elixir = 2, food = 3, weapon = 4, other = 5, supply = 6 }
 
 Items.foodSpells = {} -- spells cast by eating or drinking, filled by Scan
 Items.useSpells = {}  -- spells cast by any known consumable
@@ -119,6 +123,13 @@ local function ClassifyManual(itemID, itemName)
 		or (classID == Enum.ItemClass.Consumable and subClassID == Enum.ItemConsumableSubclass.Itemenhancement) then
 		return "weapon"
 	end
+
+	-- Bombs, potions, bandages, ammo, reagents: things to have enough of, without a buff to track.
+	local sub = Enum.ItemConsumableSubclass
+	if classID ~= Enum.ItemClass.Consumable or subClassID == sub.Potion or subClassID == sub.Bandage
+		or Data.explosives[itemID] or C_Item.IsHarmfulItem(itemID) then
+		return "supply"
+	end
 	return "other"
 end
 
@@ -178,6 +189,42 @@ function Items:SetEnabled(itemID, enabled)
 	end
 end
 
+-- Normal food shares one row, so its buff goes into the shared list of food buffs.
+local function ShareFoodBuff(itemID, entry)
+	if entry.kind == "food" and entry.buff and not Data.sideFoods[itemID] then
+		ns.db.foodAuras[entry.buff] = true
+	end
+end
+
+local function ChangeKind(entry, kind)
+	-- Buffs and supplies each have their own order, so a place in one means nothing in the other.
+	if (entry.kind == "supply") ~= (kind == "supply") then
+		entry.order = nil
+	end
+	entry.kind = kind
+end
+
+function Items:SetKind(itemID, kind)
+	local entry = ns.charDB.items[itemID]
+	if entry and entry.kind ~= kind then
+		-- Another type can be unticked by default, so hold on to what it is now.
+		entry.enabled = self:IsEnabled(entry)
+		ChangeKind(entry, kind)
+		ShareFoodBuff(itemID, entry)
+		ns.QueueUpdate(true, true)
+	end
+end
+
+-- How many to keep in stock. 0 turns it off.
+function Items:SetKeep(itemID, amount)
+	local entry = ns.charDB.items[itemID]
+	if entry then
+		entry.keep = amount > 0 and amount or nil
+		ns.Tracker:Refresh()
+		ns.Restock:Refresh()
+	end
+end
+
 function Items:IsInBags(itemID)
 	return inBags[itemID] or false
 end
@@ -209,7 +256,7 @@ function Items:Scan()
 	for itemID, entry in pairs(items) do
 		UpdateDetails(itemID, entry)
 
-		if not inBags[itemID] and not entry.manual and entry.enabled == nil and not self:IsEnabled(entry) then
+		if not inBags[itemID] and not entry.manual and not entry.keep and entry.enabled == nil and not self:IsEnabled(entry) then
 			-- Plain food that was eaten or sold: nothing worth remembering.
 			items[itemID] = nil
 		elseif entry.spellID then
@@ -221,7 +268,7 @@ function Items:Scan()
 	end
 end
 
--- kind is nil for automatic. Returns true, or false and the reason.
+-- kind is nil for automatic. Returns true and the kind, or false and the reason.
 function Items:AddManual(itemID, buffID, kind)
 	if not itemID or itemID <= 0 or not C_Item.DoesItemExistByID(itemID) then
 		return false, "There is no item with that ID."
@@ -239,19 +286,37 @@ function Items:AddManual(itemID, buffID, kind)
 	local entry = items[itemID] or {}
 	entry.manual = true
 	entry.enabled = true
-	entry.kind = kind or entry.kind or ClassifyManual(itemID, name)
+	if not kind and buffID and (not entry.kind or entry.kind == "supply") then
+		-- Something with a buff to look for is not just a supply.
+		kind = ClassifyManual(itemID, name)
+		kind = kind == "supply" and "other" or kind
+	end
+	ChangeKind(entry, kind or entry.kind or ClassifyManual(itemID, name))
 	entry.name = name or entry.name
 	entry.buff = buffID or entry.buff
 	items[itemID] = entry
 
-	-- Normal food shares one row, so its buff goes into the shared list of food buffs.
-	if entry.kind == "food" and buffID and not Data.sideFoods[itemID] then
-		ns.db.foodAuras[buffID] = true
-	end
-
+	ShareFoodBuff(itemID, entry)
 	UpdateDetails(itemID, entry)
 	ns.QueueUpdate(true, true)
-	return true
+	return true, entry.kind
+end
+
+-- Adds the item on the cursor, if there is one. An item that is on the list keeps its type.
+function Items:AddFromCursor()
+	local cursorType, itemID = GetCursorInfo()
+	if cursorType ~= "item" then
+		return
+	end
+	ClearCursor()
+
+	local added, result = self:AddManual(itemID)
+	if added then
+		ns.Print(("%s is tracked as %s. You can change the type in the settings, under Consumables."):format(
+			ns.charDB.items[itemID].name or ("Item " .. itemID), self.KIND_LABELS[result]))
+	else
+		ns.Print(result)
+	end
 end
 
 function Items:Remove(itemID)
@@ -259,15 +324,59 @@ function Items:Remove(itemID)
 	ns.QueueUpdate(true, true)
 end
 
--- Sorted list of { id, entry }.
+-- Puts an item in front of another one, or last when beforeID is nil. Both have to be buffs,
+-- or both supplies.
+function Items:Move(itemID, beforeID)
+	local moved = ns.charDB.items[itemID]
+	if not moved or beforeID == itemID then
+		return
+	end
+
+	local section = {}
+	for _, item in ipairs(self:GetSorted()) do
+		if item.id ~= itemID and (item.entry.kind == "supply") == (moved.kind == "supply") then
+			if item.id == beforeID then
+				section[#section + 1] = moved
+			end
+			section[#section + 1] = item.entry
+		end
+	end
+	if not beforeID then
+		section[#section + 1] = moved
+	end
+
+	for place, entry in ipairs(section) do
+		entry.order = place
+	end
+	ns.QueueUpdate(false, false)
+end
+
+-- Where an entry goes when the player has not dragged anything.
+local function GetKindOrder(itemID, entry)
+	-- Food with a row of its own comes after the normal food.
+	if entry.kind == "food" and Data.sideFoods[itemID] then
+		return Items.KIND_ORDER.food + 0.5
+	end
+	return Items.KIND_ORDER[entry.kind] or 9
+end
+
+-- Sorted list of { id, entry }: first the buffs, then the supplies. Within those the order of
+-- the player comes first, and items that are new since then go last.
 function Items:GetSorted()
 	local list = {}
 	for itemID, entry in pairs(ns.charDB.items) do
 		list[#list + 1] = { id = itemID, entry = entry }
 	end
 	table.sort(list, function(a, b)
-		local orderA = self.KIND_ORDER[a.entry.kind] or 9
-		local orderB = self.KIND_ORDER[b.entry.kind] or 9
+		local supplyA, supplyB = a.entry.kind == "supply", b.entry.kind == "supply"
+		if supplyA ~= supplyB then
+			return supplyB
+		end
+		local placeA, placeB = a.entry.order or math.huge, b.entry.order or math.huge
+		if placeA ~= placeB then
+			return placeA < placeB
+		end
+		local orderA, orderB = GetKindOrder(a.id, a.entry), GetKindOrder(b.id, b.entry)
 		if orderA ~= orderB then
 			return orderA < orderB
 		end
@@ -278,4 +387,26 @@ function Items:GetSorted()
 		return a.id < b.id
 	end)
 	return list
+end
+
+-- The tracker rows for supplies: { supply, label, icon, itemID, count, keep, low }.
+-- Without an amount to keep, only having none at all is low.
+function Items:GetSupplyRows()
+	local rows = {}
+	for _, item in ipairs(self:GetSorted()) do
+		local entry = item.entry
+		if entry.kind == "supply" and self:IsEnabled(entry) then
+			local count = C_Item.GetItemCount(item.id)
+			rows[#rows + 1] = {
+				supply = true,
+				label = entry.name or ("Item " .. item.id),
+				icon = C_Item.GetItemIconByID(item.id),
+				itemID = item.id,
+				count = count,
+				keep = entry.keep,
+				low = count < (entry.keep or 1),
+			}
+		end
+	end
+	return rows
 end

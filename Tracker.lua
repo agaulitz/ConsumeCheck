@@ -12,9 +12,12 @@ local BUTTON_SIZE = 16
 local GREEN = { 0.35, 0.9, 0.35 }
 local RED = { 1, 0.3, 0.3 }
 local GREY = { 0.7, 0.7, 0.7 }
+local WHITE = { 1, 1, 1 }
 
 local frame
 local rows = {}
+local titles = {} -- the section titles by section name
+local dropZones = {}
 -- Room for "missing", so the window does not change size when a buff turns on or off.
 local minStatusWidth = 0
 
@@ -64,19 +67,27 @@ local function ShowRowTooltip(row)
 	if row.stale then
 		GameTooltip:AddLine("Buffs are hidden from addons right now. This is the last known state.", 1, 0.82, 0, true)
 	end
-	if ns.Use:IsOn() then
+	if ns.Use:IsOn() and not row.supply then
 		GameTooltip:AddLine(("Click to use. Blocked while more than %d%% of the buff is left, Shift-click to use it anyway."):format(
 			math.floor(ns.db.refreshLimit * 100 + 0.5)), 0.35, 0.9, 0.35, true)
 	end
 	GameTooltip:Show()
 end
 
+-- Puts a row or title on a line of the list, the first line being 1.
+local function PlaceOnLine(row, line)
+	if row.line ~= line then
+		row.line = line
+		local top = -PADDING - (line - 1) * ROW_HEIGHT
+		row:ClearAllPoints()
+		row:SetPoint("TOPLEFT", PADDING, top)
+		row:SetPoint("TOPRIGHT", -PADDING, top)
+	end
+end
+
 local function CreateRow(index)
 	local row = CreateFrame("Button", nil, frame.body, "InsecureActionButtonTemplate")
-	local top = -PADDING - (index - 1) * ROW_HEIGHT
 	row:SetHeight(ROW_HEIGHT)
-	row:SetPoint("TOPLEFT", PADDING, top)
-	row:SetPoint("TOPRIGHT", -PADDING, top)
 
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(ICON_SIZE, ICON_SIZE)
@@ -109,6 +120,76 @@ local function CreateRow(index)
 
 	rows[index] = row
 	return row
+end
+
+-- Clicking a title folds its section. foldKey is where that is saved.
+local function CreateTitle(name, foldKey)
+	local title = CreateFrame("Button", nil, frame.body)
+	title:SetHeight(ROW_HEIGHT)
+
+	title.text = title:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	title.text:SetPoint("LEFT")
+
+	title.highlight = title:CreateTexture(nil, "HIGHLIGHT")
+	title.highlight:SetAllPoints()
+	title.highlight:SetColorTexture(1, 1, 1, 0.12)
+
+	-- The end of a drag must not count as a click.
+	local dragged = false
+	title:RegisterForDrag("LeftButton")
+	title:SetScript("OnMouseDown", function()
+		dragged = false
+	end)
+	title:SetScript("OnDragStart", function()
+		dragged = true
+		StartDrag()
+	end)
+	title:SetScript("OnDragStop", StopDrag)
+	title:SetScript("OnClick", function()
+		if not dragged then
+			ns.db[foldKey] = not ns.db[foldKey]
+			Tracker:Refresh()
+		end
+	end)
+
+	titles[name] = title
+	return title
+end
+
+-- Covers part of the tracker while there is an item on the cursor, so dropping it adds the
+-- item. It also keeps that click from using the row below.
+local function CreateDropZone(parent)
+	local zone = CreateFrame("Button", nil, parent)
+	zone:SetAllPoints()
+	zone:SetFrameLevel(parent:GetFrameLevel() + 10)
+	zone:Hide()
+
+	zone.highlight = zone:CreateTexture(nil, "HIGHLIGHT")
+	zone.highlight:SetAllPoints()
+	zone.highlight:SetColorTexture(0.35, 0.9, 0.35, 0.25)
+
+	-- An item can be dragged here, or picked up with a click and dropped with another.
+	local function OnDrop()
+		ns.Items:AddFromCursor()
+		Tracker:UpdateDropZones()
+	end
+	zone:SetScript("OnReceiveDrag", OnDrop)
+	zone:SetScript("OnClick", OnDrop)
+	zone:SetScript("OnEnter", function()
+		GameTooltip:SetOwner(zone, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Drop to track this item")
+		GameTooltip:Show()
+	end)
+	zone:SetScript("OnLeave", GameTooltip_Hide)
+
+	dropZones[#dropZones + 1] = zone
+end
+
+function Tracker:UpdateDropZones()
+	local hasItem = GetCursorInfo() == "item"
+	for _, zone in ipairs(dropZones) do
+		zone:SetShown(hasItem)
+	end
 end
 
 function Tracker:Create()
@@ -156,6 +237,9 @@ function Tracker:Create()
 	body:SetScript("OnDragStop", StopDrag)
 	frame.body = body
 
+	CreateDropZone(button)
+	CreateDropZone(body)
+
 	self:ApplySettings()
 	C_Timer.NewTicker(1, function()
 		if frame:IsShown() then
@@ -179,10 +263,18 @@ local function UpdateRow(row, data)
 	row.itemID = data.itemID
 	row.slot = data.slot
 	row.stale = data.stale
+	row.supply = data.supply
 	row.icon:SetTexture(data.icon)
-	row.label:SetText(("%s |cff999999%d|r"):format(data.label, data.count))
+	if data.supply then
+		row.label:SetText(data.label)
+	else
+		row.label:SetText(("%s |cff999999%d|r"):format(data.label, data.count))
+	end
 
-	if not data.active then
+	if data.supply then
+		row.status:SetText(data.keep and ("%d/%d"):format(data.count, data.keep) or ("%d"):format(data.count))
+		row.status:SetTextColor(unpack(data.low and RED or data.keep and GREEN or WHITE))
+	elseif not data.active then
 		row.status:SetText("missing")
 		row.status:SetTextColor(unpack(RED))
 	else
@@ -192,22 +284,27 @@ local function UpdateRow(row, data)
 	row:SetAlpha(data.stale and 0.6 or 1)
 
 	-- Without click to use, clicks go through to the tracker so it can be dragged by its rows.
-	local clickable = ns.Use:IsOn()
+	local clickable = ns.Use:IsOn() and not data.supply
 	row:SetMouseClickEnabled(clickable)
 	row.highlight:SetShown(clickable)
 	row:Show()
 end
 
 -- Makes the window just wide enough for the longest name.
-local function UpdateWidth(shown)
+local function UpdateWidth(shown, nothingTracked)
 	local width
-	if shown == 0 then
+	if nothingTracked then
 		width = frame.body.empty:GetUnboundedStringWidth()
 	else
 		local labelWidth, statusWidth = 0, minStatusWidth
 		for index = 1, shown do
 			labelWidth = math.max(labelWidth, rows[index].label:GetUnboundedStringWidth())
 			statusWidth = math.max(statusWidth, rows[index].status:GetUnboundedStringWidth())
+		end
+		for _, title in pairs(titles) do
+			if title:IsShown() then
+				labelWidth = math.max(labelWidth, title.text:GetUnboundedStringWidth())
+			end
 		end
 		-- One gap more than the row uses, so rounding never cuts off a name.
 		width = ICON_SIZE + labelWidth + statusWidth + GAP * 3
@@ -225,6 +322,48 @@ local function SetClampWidth(width)
 	end
 end
 
+-- Is this row fine as it is, with nothing to do for the player?
+local function IsFine(row)
+	if row.supply then
+		return not row.low
+	end
+	return row.active
+end
+
+-- Lists one section below what is there already. Returns the new number of rows and lines.
+local function ShowSection(name, foldKey, data, withTitle, shown, line)
+	local title = titles[name] or CreateTitle(name, foldKey)
+	local listed, allFine = {}, true
+	for _, row in ipairs(data) do
+		local fine = IsFine(row)
+		allFine = allFine and fine
+		if not (ns.db.onlyMissing and fine) then
+			listed[#listed + 1] = row
+		end
+	end
+
+	withTitle = withTitle and #listed > 0
+	local folded = withTitle and ns.db[foldKey]
+	title:SetShown(withTitle)
+	if withTitle then
+		line = line + 1
+		PlaceOnLine(title, line)
+		title.text:SetText(folded and name .. " +" or name)
+		-- What is folded away can still need attention.
+		title.text:SetTextColor(unpack(folded and not allFine and RED or GREY))
+	end
+
+	if not folded then
+		for _, row in ipairs(listed) do
+			shown, line = shown + 1, line + 1
+			local rowFrame = rows[shown] or CreateRow(shown)
+			PlaceOnLine(rowFrame, line)
+			UpdateRow(rowFrame, row)
+		end
+	end
+	return shown, line
+end
+
 function Tracker:Refresh()
 	if not ns.ShouldShow() then
 		frame:Hide()
@@ -232,16 +371,16 @@ function Tracker:Refresh()
 	end
 	frame:Show()
 
-	local data = ns.Buffs:GetRows()
+	local buffs, supplies = ns.Buffs:GetRows(), ns.Items:GetSupplyRows()
 	local missing = 0
-	for _, row in ipairs(data) do
+	for _, row in ipairs(buffs) do
 		if not row.active then
 			missing = missing + 1
 		end
 	end
 
-	-- The button alone tells whether anything is missing, also when collapsed.
-	local color = #data == 0 and GREY or missing > 0 and RED or GREEN
+	-- The button alone tells whether any buff is missing, also when collapsed. Supplies don't count.
+	local color = #buffs == 0 and GREY or missing > 0 and RED or GREEN
 	frame.button.text:SetTextColor(unpack(color))
 
 	if ns.db.collapsed then
@@ -250,21 +389,19 @@ function Tracker:Refresh()
 		return
 	end
 
-	local shown = 0
-	for _, row in ipairs(data) do
-		if not (ns.db.onlyMissing and row.active) then
-			shown = shown + 1
-			UpdateRow(rows[shown] or CreateRow(shown), row)
-		end
-	end
+	-- Titles only help to tell two sections apart.
+	local withTitles = #buffs > 0 and #supplies > 0
+	local shown, line = ShowSection("Buffs", "foldBuffs", buffs, withTitles, 0, 0)
+	shown, line = ShowSection("Supplies", "foldSupplies", supplies, withTitles, shown, line)
 	for index = shown + 1, #rows do
 		rows[index]:Hide()
 	end
 
-	frame.body.empty:SetShown(#data == 0)
-	frame.body:SetHeight(math.max(shown, 1) * ROW_HEIGHT + PADDING * 2)
+	local nothingTracked = #buffs == 0 and #supplies == 0
+	frame.body.empty:SetShown(nothingTracked)
+	frame.body:SetHeight(math.max(line, 1) * ROW_HEIGHT + PADDING * 2)
 	-- With "only missing" on and nothing missing there is nothing to list.
-	local hasBody = shown > 0 or #data == 0
+	local hasBody = line > 0 or nothingTracked
 	frame.body:SetShown(hasBody)
-	SetClampWidth(hasBody and UpdateWidth(shown) or BUTTON_SIZE)
+	SetClampWidth(hasBody and UpdateWidth(shown, nothingTracked) or BUTTON_SIZE)
 end

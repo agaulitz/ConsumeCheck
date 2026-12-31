@@ -11,6 +11,9 @@ ns.defaults = {
 	collapsed = false,
 	clickToUse = false,
 	refreshLimit = 0.5,
+	shoppingList = false,
+	foldBuffs = false,
+	foldSupplies = false,
 }
 
 -- Saved per character, like the item list.
@@ -39,6 +42,7 @@ local function InitSavedVariables()
 	TinyConsumeCheckDB.foodAuras = TinyConsumeCheckDB.foodAuras or {}
 	TinyConsumeCheckDB.enchantDurations = TinyConsumeCheckDB.enchantDurations or {}
 	TinyConsumeCheckCharDB.items = TinyConsumeCheckCharDB.items or {}
+	TinyConsumeCheckCharDB.mail = TinyConsumeCheckCharDB.mail or {}
 
 	ns.db = TinyConsumeCheckDB
 	ns.charDB = TinyConsumeCheckCharDB
@@ -72,6 +76,7 @@ local function RunUpdate()
 		ns.Buffs:Update()
 	end
 	ns.Tracker:Refresh()
+	ns.Restock:Refresh()
 	ns.RefreshItemList()
 end
 
@@ -90,6 +95,7 @@ local handlers = {}
 function handlers.PLAYER_LOGIN()
 	InitSavedVariables()
 	ns.Tracker:Create()
+	ns.Restock:Create()
 	ns.CreateSettings()
 
 	frame:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -99,6 +105,7 @@ function handlers.PLAYER_LOGIN()
 	frame:RegisterEvent("PLAYER_REGEN_ENABLED")
 	frame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 	frame:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	frame:RegisterEvent("CURSOR_CHANGED")
 	frame:RegisterUnitEvent("UNIT_AURA", "player")
 	frame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 
@@ -136,6 +143,10 @@ function handlers.ADDON_RESTRICTION_STATE_CHANGED()
 	ns.QueueUpdate(false, true)
 end
 
+function handlers.CURSOR_CHANGED()
+	ns.Tracker:UpdateDropZones()
+end
+
 function handlers.UNIT_AURA()
 	ns.QueueUpdate(false, true)
 end
@@ -149,7 +160,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
 end)
 frame:RegisterEvent("PLAYER_LOGIN")
 
-SLASH_TINYCONSUMECHECK1 = "/cc"
+SLASH_TINYCONSUMECHECK1 = "/tcc"
 SLASH_TINYCONSUMECHECK2 = "/tinyconsumecheck"
 SlashCmdList.TINYCONSUMECHECK = function(input)
 	local command = strtrim(input or ""):lower()
@@ -159,9 +170,11 @@ SlashCmdList.TINYCONSUMECHECK = function(input)
 		wipe(ns.db.foodAuras)
 		ns.QueueUpdate(false, true)
 		ns.Print("Learned food buffs cleared.")
+	elseif command == "restock" then
+		ns.Restock:OnCommand()
 	elseif command == "" then
 		ns.OpenSettings()
 	else
-		ns.Print("/cc opens the settings. /cc resetpos moves the tracker back to the middle. /cc resetfood forgets learned food buffs.")
+		ns.Print("/tcc opens the settings. /tcc resetpos moves the tracker back to the middle. /tcc resetfood forgets learned food buffs. /tcc restock opens the shopping list at the auction house.")
 	end
 end

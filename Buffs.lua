@@ -81,7 +81,7 @@ local function GetTrackedSpells()
 	end
 	for _, entry in pairs(ns.charDB.items) do
 		local spellID = entry.buff or entry.spellID
-		if spellID and entry.kind ~= "food" and entry.kind ~= "weapon" then
+		if spellID and entry.kind ~= "food" and entry.kind ~= "weapon" and entry.kind ~= "supply" then
 			spells[spellID] = true
 		end
 	end
@@ -205,25 +205,38 @@ end
 -- The rows for the tracker: { label, icon, itemID, count, stale, active, expires, duration }.
 -- Weapon rows also have slot, the food row has eating.
 function Buffs:GetRows()
-	local rows = {}
-	local food, weapon
+	-- All normal food shares one row, and so do all oils and stones. A shared row goes where the
+	-- first of its items is on the list.
+	local groups, groupByKey = {}, {}
+	for _, item in ipairs(Items:GetSorted()) do
+		local entry = item.entry
+		if entry.kind ~= "supply" and Items:IsEnabled(entry) then
+			local count = C_Item.GetItemCount(item.id)
+			local sideFood = entry.kind == "food" and Data.sideFoods[item.id] or nil
+			local shared = entry.kind == "food" or entry.kind == "weapon"
+			local key = sideFood or shared and entry.kind or item.id
 
-	local function AddToGroup(group, id, count)
-		group = group or { count = 0 }
-		-- Show the icon of an item the player still has, if there is one.
-		if not group.itemID or (group.count == 0 and count > 0) then
-			group.itemID = id
+			local group = groupByKey[key]
+			if not group then
+				group = { kind = entry.kind, sideFood = sideFood, count = 0 }
+				groupByKey[key] = group
+				groups[#groups + 1] = group
+			end
+			-- Show the first item the player still has, if there is one.
+			if not group.itemID or (group.count == 0 and count > 0) then
+				group.itemID, group.entry = item.id, entry
+			end
+			group.count = group.count + count
 		end
-		group.count = group.count + count
-		return group
 	end
 
-	local function AddRow(label, itemID, count, stale, active, expires, duration)
+	local rows = {}
+	local function AddRow(group, label, stale, active, expires, duration)
 		local row = {
 			label = label,
-			itemID = itemID,
-			icon = C_Item.GetItemIconByID(itemID),
-			count = count,
+			itemID = group.itemID,
+			icon = C_Item.GetItemIconByID(group.itemID),
+			count = group.count,
 			stale = stale,
 			active = active,
 			expires = expires,
@@ -233,57 +246,27 @@ function Buffs:GetRows()
 		return row
 	end
 
-	local others = {}
-	local sideFoods, sideOrder = {}, {}
-	for _, item in ipairs(Items:GetSorted()) do
-		local entry = item.entry
-		if Items:IsEnabled(entry) then
-			local count = C_Item.GetItemCount(item.id)
-			local sideFood = entry.kind == "food" and Data.sideFoods[item.id]
-			if sideFood then
-				if not sideFoods[sideFood] then
-					sideOrder[#sideOrder + 1] = sideFood
-				end
-				sideFoods[sideFood] = AddToGroup(sideFoods[sideFood], item.id, count)
-			elseif entry.kind == "food" then
-				food = AddToGroup(food, item.id, count)
-			elseif entry.kind == "weapon" then
-				weapon = AddToGroup(weapon, item.id, count)
-			elseif entry.kind == "other" then
-				others[#others + 1] = { item = item, count = count }
-			else
-				AddRow(entry.name or ("Item " .. item.id), item.id, count, self.stale, self:GetItemBuff(entry))
+	for _, group in ipairs(groups) do
+		local entry = group.entry
+		local name = entry.name or ("Item " .. group.itemID)
+		if group.sideFood then
+			AddRow(group, group.sideFood.label or name, self.stale, GetSideFoodBuff(group.sideFood, entry))
+		elseif group.kind == "food" then
+			local row = AddRow(group, "Food", self.stale, self:GetFoodBuff())
+			row.eating = IsEating(entry)
+		elseif group.kind == "weapon" then
+			if GetInventoryItemID("player", INVSLOT_MAINHAND) then
+				local row = AddRow(group, "Main hand", false, self:GetWeaponBuff(Enum.WeaponSlot.MainHand))
+				row.slot = INVSLOT_MAINHAND
 			end
+			local offHand = GetInventoryItemID("player", INVSLOT_OFFHAND)
+			if offHand and select(6, C_Item.GetItemInfoInstant(offHand)) == Enum.ItemClass.Weapon then
+				local row = AddRow(group, "Off hand", false, self:GetWeaponBuff(Enum.WeaponSlot.OffHand))
+				row.slot = INVSLOT_OFFHAND
+			end
+		else
+			AddRow(group, name, self.stale, self:GetItemBuff(entry))
 		end
-	end
-
-	if food then
-		local row = AddRow("Food", food.itemID, food.count, self.stale, self:GetFoodBuff())
-		row.eating = IsEating(ns.charDB.items[food.itemID])
-	end
-
-	for _, group in ipairs(sideOrder) do
-		local shown = sideFoods[group]
-		local entry = ns.charDB.items[shown.itemID]
-		AddRow(group.label or entry.name or ("Item " .. shown.itemID), shown.itemID, shown.count, self.stale,
-			GetSideFoodBuff(group, entry))
-	end
-
-	if weapon then
-		if GetInventoryItemID("player", INVSLOT_MAINHAND) then
-			local row = AddRow("Main hand", weapon.itemID, weapon.count, false, self:GetWeaponBuff(Enum.WeaponSlot.MainHand))
-			row.slot = INVSLOT_MAINHAND
-		end
-		local offHand = GetInventoryItemID("player", INVSLOT_OFFHAND)
-		if offHand and select(6, C_Item.GetItemInfoInstant(offHand)) == Enum.ItemClass.Weapon then
-			local row = AddRow("Off hand", weapon.itemID, weapon.count, false, self:GetWeaponBuff(Enum.WeaponSlot.OffHand))
-			row.slot = INVSLOT_OFFHAND
-		end
-	end
-
-	for _, other in ipairs(others) do
-		local entry = other.item.entry
-		AddRow(entry.name or ("Item " .. other.item.id), other.item.id, other.count, self.stale, self:GetItemBuff(entry))
 	end
 
 	return rows

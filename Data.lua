@@ -62,6 +62,37 @@ Data.weapons = Set(
 	3239, 3240, 3241, 7965, 12643
 )
 
+-- Explosives, for items added by hand. The game may label them as a generic consumable,
+-- just like items that do give a buff.
+Data.explosives = Set(
+	4358,  -- Rough Dynamite
+	4360,  -- Rough Copper Bomb
+	4365,  -- Coarse Dynamite
+	4370,  -- Large Copper Bomb
+	4374,  -- Small Bronze Bomb
+	4378,  -- Heavy Dynamite
+	4380,  -- Big Bronze Bomb
+	4384,  -- Explosive Sheep
+	4390,  -- Iron Grenade
+	4394,  -- Big Iron Bomb
+	4395,  -- Goblin Land Mine
+	4398,  -- Large Seaforium Charge
+	4852,  -- Flash Bomb
+	6714,  -- Ez-Thro Dynamite
+	8956,  -- Oil of Immolation
+	10507, -- Solid Dynamite
+	10514, -- Mithril Frag Bomb
+	10562, -- Hi-Explosive Bomb
+	10586, -- The Big One
+	10646, -- Goblin Sapper Charge
+	15993, -- Thorium Grenade
+	16005, -- Dark Iron Bomb
+	16040, -- Arcane Bomb
+	18588, -- Ez-Thro Dynamite II
+	18594, -- Powerful Seaforium Charge
+	18641  -- Dense Dynamite
+)
+
 -- Food that gives a buff. Any other food is recognised by "well fed" in its tooltip.
 Data.buffFoods = Set(
 	724, 1017, 1082, 2680, 2683, 2684, 2687, 2888, 3220, 3662, 3663, 3664, 3665, 3666,
