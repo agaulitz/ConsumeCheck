@@ -45,3 +45,7 @@ Found a bug or have an idea? Open an issue on [GitHub](https://github.com/agauli
 3. Type `/reload` in the game, or restart it if the addon doesn't show up.
 
 Coming from ConsumeCheck 1.2.0 or older? Delete the old `ConsumeCheck` folder from `AddOns`.
+
+## License
+
+[MIT](LICENSE)
